@@ -96,13 +96,13 @@ write_csv(matrix_long,"../outputs/CRIF_top9_matrix_long.csv")
 profile_plot <- profiles %>%
  select(group,rank,crif_empirical,crif_model_rif) %>%
  pivot_longer(starts_with("crif_"), names_to="method", values_to="CRIF") %>%
- mutate(method=recode(method, crif_empirical="Observed frequencies",
-                      crif_model_rif="Published fitted RIF")) %>%
+ mutate(method=recode(method, crif_empirical="CRIF from observed frequencies",
+                      crif_model_rif="CRIF from published fitted RIF")) %>%
  ggplot(aes(rank, CRIF, color=method, linetype=method)) +
  geom_line(linewidth=.85) + geom_point(size=1.7) +
  facet_wrap(~group, scales="free_y") +
- scale_color_manual(values=c("Observed frequencies"="#2563EB",
-                             "Published fitted RIF"="#0F172A")) +
+ scale_color_manual(values=c("CRIF from observed frequencies"="#2563EB",
+                             "CRIF from published fitted RIF"="#0F172A")) +
  scale_x_continuous(breaks=1:9) +
  labs(x="Block endpoint k", y="CRIF C(1,k)", color=NULL, linetype=NULL) +
  theme(legend.position="bottom")
