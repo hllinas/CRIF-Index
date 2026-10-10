@@ -24,7 +24,7 @@ rmarkdown::render('experiments/04_sampling_uncertainty.Rmd', knit_root_dir='expe
 rmarkdown::render('empirical/06_CRIF_Scopus_case_study_BOTH.Rmd', knit_root_dir='empirical')
 ```
 
-The four numerical experiments use paths relative to `experiments/` and generate files in `figures/` and `outputs/`. The empirical notebook now also writes to the shared root-level `figures/` and `outputs/` directories, exactly like the four numerical experiments. Its input file remains in `empirical/scopus_table3_top9.csv`.
+The four numerical experiments use paths relative to `experiments/` and generate files in `figures/` and `outputs/`. The empirical notebook now also writes to the shared root-level `figures/` and `outputs/` directories, exactly like the four numerical experiments. Its input file remains in `empirical/crif_keyword_data.csv`.
 
 **Important:** these instructions have not yet been executed end-to-end in an R runtime. Please validate the renders and outputs before publishing. The supplied CSV files and reports are retained as provided; they have not been independently recalculated.
 
