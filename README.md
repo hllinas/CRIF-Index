@@ -26,7 +26,15 @@ rmarkdown::render('empirical/06_CRIF_Scopus_case_study_BOTH.Rmd', knit_root_dir=
 
 The four numerical experiments use paths relative to `experiments/` and generate files in `figures/` and `outputs/`. The empirical notebook now also writes to the shared root-level `figures/` and `outputs/` directories, exactly like the four numerical experiments. Its input file remains in `empirical/crif_keyword_data.csv`.
 
-Reproducibility status: All five R Markdown notebooks were successfully rendered in R on Windows (October 10, 2026). The generated figures and numerical outputs are included in this repository. Independent verification of numerical results against the manuscript remains pending.
+## Reproducibility status
+
+All five R Markdown analyses were successfully executed on Windows using RStudio on October 10, 2026.
+
+The complete workflow was also executed successfully after restarting R, confirming that the analyses do not depend on objects retained from a previous R session.
+
+All analyses completed without execution errors. Generated figures, numerical outputs, and HTML reports are included in the repository.
+
+Independent verification of numerical results against the final manuscript remains pending.
 
 ## Provenance
 
@@ -38,7 +46,8 @@ These top-nine derived data are not the complete Scopus export. Model-implied CR
 
 ## Before public release
 
-1. Verify the generated figures and numerical results against the manuscript.
-2. Test the reproduction script in a clean R session.
-3. Choose and add a license after reviewing ownership of code and derived data.
-4. Add a version tag or Zenodo DOI for a stable citation.
+1. Verify the generated figures and numerical results against the final manuscript.
+2. Add a version tag or Zenodo DOI for a stable citation.
+
+The reproduction script has been successfully executed in a fresh R session, and an MIT license has been added for the original software code. Data provenance and reuse limitations are documented separately.
+
