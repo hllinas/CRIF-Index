@@ -30,7 +30,7 @@ The four numerical experiments use paths relative to `experiments/` and generate
 
 ## Provenance
 
-The empirical `scopus_table3_top9.csv` contains the nine leading author keywords and nine leading index keywords, including reported frequencies and published rounded fitted RIFs, from:
+The empirical `crif_keyword_data.csv` contains the nine leading author keywords and nine leading index keywords, including reported frequencies and published rounded fitted RIFs, from:
 
 Llinas et al. (2026), *Modeling Rank Distribution and the Relative Importance Factor Index in Discrete Power-Law Models: Application to Social Resilience Using the Scopus Database*, *Mathematics* 14(6), 966. https://doi.org/10.3390/math14060966
 
