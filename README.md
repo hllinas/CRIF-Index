@@ -2,52 +2,62 @@
 
 Reproducibility materials for the manuscript **Cumulative Relative Importance Factor: Mathematical Foundations, Multiscale Dominance, and Statistical Inference for Ranked Distributions**.
 
-## Contents
+## Repository Contents
 
-- `experiments/`: four R Markdown numerical experiments (asymptotics, multiscale limit, reconstruction, and sampling uncertainty).
-- `empirical/`: R Markdown case study and the published top-nine keyword frequencies and fitted RIF values.
-- `outputs/`: supplied derived CSV results.
-- `reports/`: supplied rendered HTML reports.
-- `figures/`: generated publication figures in PDF and PNG formats.
+- `experiments/`: Four R Markdown numerical experiments covering power-law asymptotics, multiscale limits, distribution reconstruction, and sampling uncertainty.
+- `empirical/`: R Markdown case study using previously published social resilience keyword data, together with documentation of data provenance.
+- `figures/`: Publication figures in high-resolution PNG and vector PDF formats.
+- `outputs/`: Numerical results and derived datasets, including CSV summaries and complete Monte Carlo simulation results.
+- `reports/`: Rendered HTML reports for the numerical experiments and empirical application.
+- `run_all.R`: Main script for reproducing all analyses.
+- `LICENSE`: MIT license for the original software code.
 
-## Reproduction
+## Reproducibility
 
-Install R, RStudio (optional), and R packages `rmarkdown`, `knitr`, `ggplot2`, `dplyr`, `tidyr`, `readr`, and `VGAM` (the first experiment uses `VGAM::zeta`). Additional dependencies may be required depending on local configuration.
+The analyses were implemented using R and R Markdown.
 
-From the **repository root**, run:
+Required packages include `rmarkdown`, `knitr`, `ggplot2`, `dplyr`, `tidyr`, `readr`, and `VGAM`.
+
+To reproduce all analyses, open R or RStudio, set the working directory to the repository root, and execute:
 
 ```r
-rmarkdown::render('experiments/01_powerlaw_asymptotics.Rmd', knit_root_dir='experiments')
-rmarkdown::render('experiments/02_multiscale_limit.Rmd', knit_root_dir='experiments')
-rmarkdown::render('experiments/03_reconstruction.Rmd', knit_root_dir='experiments')
-rmarkdown::render('experiments/04_sampling_uncertainty.Rmd', knit_root_dir='experiments')
-rmarkdown::render('empirical/06_CRIF_Scopus_case_study_BOTH.Rmd', knit_root_dir='empirical')
+source("run_all.R")
 ```
 
-The four numerical experiments use paths relative to `experiments/` and generate files in `figures/` and `outputs/`. The empirical notebook now also writes to the shared root-level `figures/` and `outputs/` directories, exactly like the four numerical experiments. Its input file remains in `empirical/crif_keyword_data.csv`.
+This command renders the four numerical experiments and the empirical case study, generating the corresponding reports, figures, and numerical outputs.
 
-## Reproducibility status
+### Reproducibility Status
 
-All five R Markdown analyses were successfully executed on Windows using RStudio on October 10, 2026.
+The complete workflow was successfully executed from a clean R session on October 10, 2026.
 
-The complete workflow was also executed successfully after restarting R, confirming that the analyses do not depend on objects retained from a previous R session.
+The numerical outputs, figures, and reports were generated successfully. Independent verification of every reported numerical value against the final manuscript remains an additional validation step before public release.
 
-All analyses completed without execution errors. Generated figures, numerical outputs, and HTML reports are included in the repository.
+## Empirical Data Provenance
 
-Independent verification of numerical results against the final manuscript remains pending.
+The empirical application uses 18 keyword records corresponding to the nine leading author keywords and nine leading index keywords reported in:
 
-## Provenance
+Llinas et al. (2026). *Modeling Rank Distribution and the Relative Importance Factor Index in Discrete Power-Law Models: Application to Social Resilience Using the Scopus Database*. Mathematics, 14(6), 966.
 
-The empirical `crif_keyword_data.csv` contains the nine leading author keywords and nine leading index keywords, including reported frequencies and published rounded fitted RIFs, from:
+https://doi.org/10.3390/math14060966
 
-Llinas et al. (2026), *Modeling Rank Distribution and the Relative Importance Factor Index in Discrete Power-Law Models: Application to Social Resilience Using the Scopus Database*, *Mathematics* 14(6), 966. https://doi.org/10.3390/math14060966
+The file `empirical/crif_keyword_data.csv` contains the published keyword frequencies and rounded fitted RIF values used to calculate empirical and model-implied CRIF measures.
 
-These top-nine derived data are not the complete Scopus export. Model-implied CRIF based on rounded published RIF values is approximate and is not a formal goodness-of-fit test.
+These data do not constitute the complete original Scopus database. CRIF values derived from rounded fitted RIF estimates are approximate, and the empirical comparison is descriptive rather than a formal goodness-of-fit assessment.
 
-## Before public release
+## License
 
-1. Verify the generated figures and numerical results against the final manuscript.
-2. Add a version tag or Zenodo DOI for a stable citation.
+The original software code is distributed under the MIT License. The licensing and provenance of empirical data derived from previously published materials should be considered separately.
 
-The reproduction script has been successfully executed in a fresh R session, and an MIT license has been added for the original software code. Data provenance and reuse limitations are documented separately.
+## Citation
 
+If you use these materials, please cite the associated CRIF manuscript once its bibliographic information becomes available.
+
+The repository release corresponding to the submitted manuscript will be identified by a version tag.
+
+## Before Public Release
+
+- Complete the final comparison between manuscript results and repository outputs.
+- Confirm the correspondence between publication figures and generated files.
+- Verify data provenance and redistribution permissions.
+- Create a stable version tag corresponding to the submitted manuscript.
+- Make the repository publicly accessible before manuscript submission.
