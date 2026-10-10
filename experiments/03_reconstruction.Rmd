@@ -1,0 +1,225 @@
+---
+title: "CRIF reproducible experiment"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo=TRUE,
+  warning=FALSE,
+  message=FALSE
+)
+
+# Load required packages
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Create output directories
+dir.create("../figures", showWarnings=FALSE, recursive=TRUE)
+dir.create("../outputs", showWarnings=FALSE, recursive=TRUE)
+
+# Set graphical theme
+theme_set(theme_minimal(base_size=12))
+
+# Save figures in publication formats
+save_plot <- function(p, stem, width=7.2, height=5.0) {
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".png")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    dpi=600
+  )
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".pdf")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    device="pdf"
+  )
+}
+
+
+```
+
+# Experiment 3: Exact reconstruction from the first CRIF profile
+
+```{r functions}
+normalize <- function(x) x/sum(x)
+crif_profile <- function(p) {
+  k <- seq_along(p)
+  k*p[1]/cumsum(p)
+}
+recover_rif <- function(C) {
+  n <- length(C)
+  phi <- rep(NA_real_,n); phi[1] <- 1
+  for (k in 2:n)
+    phi[k] <- 1/(k/C[k]-(k-1)/C[k-1])
+  phi
+}
+recover_p <- function(C) {
+  phi <- recover_rif(C)
+  inv <- 1/phi
+  inv/sum(inv)
+}
+```
+
+```{r distributions}
+n <- 200
+r <- 1:n
+profiles <- list(
+  PowerLaw = normalize(r^-1.7),
+  Exponential = normalize(exp(-0.035*r)),
+  LognormalShape = normalize(dlnorm(r, meanlog=3, sdlog=.8)),
+  BrokenPowerLaw = normalize(ifelse(r<=35,r^-1.5,35^.9*r^-2.4)),
+  Mixture = normalize(.75*r^-2 + .25*r^-.8)
+)
+
+results <- lapply(names(profiles), function(nm) {
+  p <- sort(profiles[[nm]], decreasing=TRUE)
+  C <- crif_profile(p)
+  phat <- recover_p(C)
+  data.frame(distribution=nm,
+             max_abs_error=max(abs(p-phat)),
+             l1_error=sum(abs(p-phat)))
+}) |> bind_rows()
+
+write.csv(results, "../outputs/experiment3_reconstruction_errors.csv", row.names=FALSE)
+results
+```
+
+
+```{r figure}
+
+plotdat <- lapply(names(profiles), function(nm) {
+  p <- sort(profiles[[nm]], decreasing = TRUE)
+  C <- crif_profile(p)
+  phat <- recover_p(C)
+
+  data.frame(
+    rank = seq_along(p),
+    original = p,
+    reconstructed = phat,
+    distribution = nm
+  )
+}) |>
+  bind_rows() |>
+  pivot_longer(
+    c(original, reconstructed),
+    names_to = "series",
+    values_to = "probability"
+  )
+
+p <- ggplot(
+  plotdat,
+  aes(
+    x = rank,
+    y = probability,
+    color = series,
+    linetype = series,
+    linewidth = series
+  )
+) +
+  geom_line() +
+
+  # Colores
+  scale_color_manual(
+    values = c(
+      "original" = "#87B6DD",
+      "reconstructed" = "#101A78"
+    )
+  ) +
+
+  # Tipos de linea
+  scale_linetype_manual(
+    values = c(
+      "original" = "solid",
+      "reconstructed" = "dotted"
+    )
+  ) +
+
+  scale_linewidth_manual(
+    values = c(
+      "original" = 1.1,
+      "reconstructed" = 0.7
+    )
+  ) +
+
+  # Eje Y: potencias de 10
+  scale_y_log10(
+    breaks = 10^(-5:0),
+    labels = scales::label_math(
+      10^.x,
+      format = log10
+    )
+  ) +
+
+  # Paneles
+  facet_wrap(
+  ~distribution,
+  ncol = 2,
+  scales = "free_y"
+) +
+
+  labs(
+    x = "Rank",
+    y = "Probability",
+    color = NULL,
+    linetype = NULL,
+    linewidth = NULL
+  ) +
+
+  guides(
+    color = guide_legend(
+      override.aes = list(linewidth = 1)
+    ),
+    linetype = "none",
+    linewidth = "none"
+  ) +
+
+  theme(
+    axis.title.y = element_text(
+      size = 12,
+      margin = margin(r = 12)
+    ),
+    axis.text.y = element_text(
+      size = 10,
+      margin = margin(r = 5)
+    ),
+    axis.title.x = element_text(
+      size = 12,
+      margin = margin(t = 10)
+    ),
+    strip.text = element_text(
+      size = 11
+    ),
+    panel.spacing.x = unit(1.4, "lines"),
+    panel.spacing.y = unit(1.2, "lines"),
+    plot.margin = margin(
+      t = 12,
+      r = 15,
+      b = 12,
+      l = 15
+    ),
+    legend.position = "right"
+  )
+
+p
+
+save_plot(
+  p,
+  "Figure_CRIF_reconstruction",
+  width = 8.5,
+  height = 8.0
+)
+
+```
+

@@ -1,0 +1,195 @@
+---
+title: "CRIF empirical application: published social resilience Table 3"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=TRUE, warning=FALSE, message=FALSE)
+for (pkg in c("ggplot2", "dplyr", "tidyr", "readr")) {
+  if (!requireNamespace(pkg, quietly=TRUE)) stop("Install package: ", pkg)
+}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(readr)
+dir.create("../figures", recursive=TRUE, showWarnings=FALSE)
+dir.create("../outputs", recursive=TRUE, showWarnings=FALSE)
+theme_set(theme_minimal(base_size=11))
+blue <- c("#DBEAFE", "#93C5FD", "#3B82F6", "#1D4ED8", "#172554")
+save_fig <- function(p, name, width=9, height=5.5) {
+  ggsave(file.path("../figures", paste0(name, ".pdf")), p,
+         width=width, height=height, device="pdf")
+  ggsave(file.path("../figures", paste0(name, ".png")), p,
+         width=width, height=height, dpi=450)
+}
+```
+
+## Source and scope
+
+This analysis reproduces the **top nine** author keywords and top nine index
+keywords from Table 3 of the published RIF paper. It does **not** claim to
+reproduce the full Scopus distributions. `rif_published` is the fitted
+pairwise RIF reported in the source, not the raw frequency ratio.
+
+The CRIF computed from raw counts and that computed from fitted RIFs are
+**different estimands**. The latter uses weights proportional to
+`1/rif_published`; the scale cancels from CRIF. Published RIFs are rounded,
+so modeled CRIF values are approximate.
+
+```{r data}
+dat <- read_csv("crif_keyword_data.csv", show_col_types=FALSE) %>%
+  arrange(group, rank)
+stopifnot(all(c("group","rank","keyword","frequency","rif_published") %in% names(dat)))
+stopifnot(all(dat$frequency>0), all(dat$rif_published>0))
+stopifnot(all(vapply(split(dat, dat$group), function(z)
+  identical(as.integer(z$rank), seq_len(nrow(z))), logical(1))))
+```
+
+## Definitions and comparison
+
+For ranks \(1\le s\le k\le 9\), let
+\[
+ C_{\mathrm{emp}}(s,k)=\frac{(k-s+1)f_s}{\sum_{r=s}^k f_r},\qquad
+ C_{\mathrm{fit}}(s,k)=\frac{(k-s+1)/\widehat\Phi(1,s)}
+ {\sum_{r=s}^k 1/\widehat\Phi(1,r)}.
+\]
+
+```{r compute}
+crif <- function(w, s, k) (k-s+1)*w[s]/sum(w[s:k])
+crif_matrix <- function(w) {
+ n <- length(w); out <- matrix(NA_real_, n, n)
+ for (s in seq_len(n)) for (k in s:n) out[s,k] <- crif(w,s,k)
+ out
+}
+parts <- split(dat, dat$group)
+profiles <- bind_rows(lapply(parts, function(z) {
+  f <- z$frequency; q <- 1/z$rif_published
+  tibble(group=z$group[1], rank=z$rank, keyword=z$keyword,
+         frequency=f, rif_published=z$rif_published,
+         rif_empirical=f[1]/f,
+         crif_empirical=vapply(seq_along(f), function(k) crif(f,1,k), numeric(1)),
+         crif_model_rif=vapply(seq_along(q), function(k) crif(q,1,k), numeric(1)))
+})) %>% mutate(difference_model_minus_empirical=crif_model_rif-crif_empirical)
+write_csv(profiles, "../outputs/CRIF_top9_profiles.csv")
+print(profiles)
+
+matrix_long <- bind_rows(lapply(parts, function(z) {
+ n <- nrow(z)
+ bind_rows(lapply(c("Empirical frequencies", "Fitted RIF"), function(method) {
+   weights <- if (method=="Empirical frequencies") z$frequency else 1/z$rif_published
+   m <- crif_matrix(weights)
+   expand.grid(s=seq_len(n), k=seq_len(n)) %>%
+     mutate(group=z$group[1], method=method,
+            crif=m[cbind(s,k)], reference_keyword=z$keyword[s],
+            endpoint_keyword=z$keyword[k]) %>% filter(s<=k)
+ }))
+}))
+write_csv(matrix_long,"../outputs/CRIF_top9_matrix_long.csv")
+```
+
+## Figure 1: First-rank profiles, both definitions
+
+```{r figure-profiles, fig.width=9, fig.height=5}
+profile_plot <- profiles %>%
+ select(group,rank,crif_empirical,crif_model_rif) %>%
+ pivot_longer(starts_with("crif_"), names_to="method", values_to="CRIF") %>%
+ mutate(method=recode(method, crif_empirical="Observed frequencies",
+                      crif_model_rif="Published fitted RIF")) %>%
+ ggplot(aes(rank, CRIF, color=method, linetype=method)) +
+ geom_line(linewidth=.85) + geom_point(size=1.7) +
+ facet_wrap(~group, scales="free_y") +
+ scale_color_manual(values=c("Observed frequencies"="#2563EB",
+                             "Published fitted RIF"="#0F172A")) +
+ scale_x_continuous(breaks=1:9) +
+ labs(x="Block endpoint k", y="CRIF C(1,k)", color=NULL, linetype=NULL) +
+ theme(legend.position="bottom")
+save_fig(profile_plot,"Figure_CRIF_top9_profiles",9,5)
+profile_plot
+```
+
+## Figure 2: Four CRIF dominance matrices
+
+```{r figure-matrices, fig.width=10, fig.height=8}
+mat_plot <- ggplot(matrix_long, aes(k,s,fill=crif)) +
+ geom_tile(color="white",linewidth=.35) +
+ geom_text(aes(label=sprintf("%.2f",crif)),size=2.4) +
+ facet_grid(group~method) +
+ scale_fill_gradientn(colors=blue) +
+ scale_x_continuous(breaks=1:9) + scale_y_reverse(breaks=1:9) +
+ coord_equal() +
+ labs(x="Block endpoint k",y="Reference rank s",fill="CRIF") +
+ theme(panel.grid=element_blank())
+save_fig(mat_plot,"Figure_CRIF_top9_matrices",10,8)
+mat_plot
+```
+
+## Figure 3: Difference in first-rank CRIF profiles (supplementary)
+
+```{r figure-difference, fig.width=8, fig.height=4.5}
+diff_plot <- ggplot(profiles, aes(rank,difference_model_minus_empirical,
+                                 color=group,group=group)) +
+ geom_hline(yintercept=0,color="grey50",linetype="dashed") +
+ geom_line(linewidth=.85) + geom_point(size=1.8) +
+ scale_color_manual(values=c("Author keywords"="#1D4ED8",
+                             "Index keywords"="#60A5FA")) +
+ scale_x_continuous(breaks=1:9) +
+ labs(x="Block endpoint k",y="Fitted CRIF minus empirical CRIF",color=NULL) +
+ theme(legend.position="bottom")
+save_fig(diff_plot,"Figure_CRIF_top9_difference",8,4.5)
+diff_plot
+```
+
+## Figure 4: Corrected concept-to-block network (supplementary)
+
+This is a **bipartite incidence diagram**, not a co-occurrence network.
+Each destination is uniquely indexed by the **ordered pair (s,k)**.
+The nine selected intervals are [1,5], [1,7], [1,9], [3,5],
+[3,7], [3,9], [5,5], [5,7], and [5,9]. An edge connects each
+reference keyword to its corresponding block. Edge width represents
+fitted CRIF. The diagram is supplementary because the full matrices
+provide a more complete representation.
+
+```{r figure-network, fig.width=12, fig.height=8}
+network_data <- matrix_long %>%
+  filter(method=="Fitted RIF", s %in% c(1,3,5), k %in% c(5,7,9)) %>%
+  mutate(ref_id=paste0("ref_",s),
+         block_id=paste0("block_",s,"_",k),
+         ref_label=paste0("r",s,": ",reference_keyword),
+         block_label=paste0("[",s,",",k,"]"),
+         y_ref=match(s,c(1,3,5))*3-1,
+         y_block=(match(s,c(1,3,5))-1)*3 + match(k,c(5,7,9)))
+stopifnot(nrow(network_data)==18L)
+stopifnot(all(network_data %>%
+  count(group,block_id) %>% pull(n)==1L))
+network_plot <- ggplot(network_data) +
+  geom_segment(aes(x=0,xend=1,y=y_ref,yend=y_block,linewidth=crif),
+               color="#3B82F6",alpha=.65) +
+  geom_point(data=~distinct(.x,group,ref_id,ref_label,y_ref),
+             aes(x=0,y=y_ref),size=3,color="#1D4ED8") +
+  geom_point(data=~distinct(.x,group,block_id,block_label,y_block),
+             aes(x=1,y=y_block),size=2.5,color="#0F172A") +
+  geom_text(data=~distinct(.x,group,ref_id,ref_label,y_ref),
+            aes(x=-.06,y=y_ref,label=ref_label),hjust=1,size=3) +
+  geom_text(data=~distinct(.x,group,block_id,block_label,y_block),
+            aes(x=1.06,y=y_block,label=block_label),hjust=0,size=3) +
+  facet_wrap(~group,ncol=1) +
+  scale_linewidth(range=c(.35,2.3)) +
+  coord_cartesian(xlim=c(-.8,1.35),clip="off") +
+  labs(linewidth="Fitted CRIF") +
+  theme_void() + theme(legend.position="right",
+    plot.margin=margin(12,18,12,18),strip.text=element_text(face="bold"))
+save_fig(network_plot,"Figure_CRIF_top9_bipartite",12,8)
+network_plot
+write_csv(network_data,"../outputs/CRIF_top9_network_edges.csv")
+```
+
+## Interpretive limitations
+
+The displayed ranks are selected top-nine concepts, not the full empirical
+rank distribution. The fitted model is reconstructed from rounded published
+RIF values; therefore the two CRIF profiles should not be interpreted as
+an out-of-sample validation of the fitted power law. The comparison is
+purely descriptive and does not test semantic association.

@@ -1,0 +1,391 @@
+---
+title: "Experiment 2: Proportional-Rank Multiscale Convergence of CRIF"
+subtitle: "Reproducible numerical assessment"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    df_print: paged
+---
+
+# Objective
+
+This experiment evaluates the proportional-rank limit of the cumulative relative importance factor (CRIF). For a finite power-law rank distribution, define
+
+\[
+C_\theta(s,k)=\frac{k-s+1}{\sum_{r=s}^{k}(s/r)^\theta},
+\qquad 1\le s\le k,\quad \theta>0.
+\]
+
+For a sequence of reference ranks satisfying $s_k/k\to\lambda\in(0,1)$, the theoretical limit is
+
+\[
+\mathcal M(\lambda,\theta)
+=\frac{1-\lambda}{\int_\lambda^1(\lambda/x)^\theta\,dx}
+=\begin{cases}
+\dfrac{(1-\lambda)(1-\theta)}{\lambda^\theta-\lambda}, & \theta\ne1,\\[6pt]
+\dfrac{1-\lambda}{\lambda\log(1/\lambda)}, & \theta=1.
+\end{cases}
+\]
+
+We assess the convergence of $C_\theta(s_k,k)$ to $\mathcal M(\lambda,\theta)$ and examine the shape of the limiting dominance surface. The experiment is deterministic; no random-number generation is required.
+
+# Computational setup
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=TRUE, message=FALSE, warning=FALSE,
+                      fig.align="center", fig.width=7.2, fig.height=5)
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+
+fig_dir <- "../figures"
+out_dir <- "../outputs"
+dir.create(fig_dir, showWarnings=FALSE, recursive=TRUE)
+dir.create(out_dir, showWarnings=FALSE, recursive=TRUE)
+
+save_plot <- function(p, stem, width=7.2, height=5) {
+  ggsave(file.path(fig_dir, paste0(stem, ".png")),
+         plot=p, width=width, height=height, units="in", dpi=600,
+         bg="white")
+  ggsave(file.path(fig_dir, paste0(stem, ".pdf")),
+         plot=p, width=width, height=height, units="in", device="pdf",
+         bg="white")
+}
+```
+
+
+```{r}
+# Estilo gráfico uniforme para los experimentos CRIF
+theme_crif <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.major = element_line(
+        color = "grey85", linewidth = 0.35
+      ),
+      panel.grid.minor = element_line(
+        color = "grey93", linewidth = 0.20
+      ),
+      axis.title = element_text(size = 12),
+      axis.text = element_text(size = 10, color = "grey25"),
+      legend.position = "right",
+      legend.title = element_text(size = 12),
+      legend.text = element_text(size = 10),
+      legend.key.width = grid::unit(1.4, "cm"),
+      plot.margin = margin(10, 12, 10, 10)
+    )
+}
+
+theme_set(theme_crif())
+
+# Paleta azul para los cuatro valores de lambda
+lambda_colors <- c(
+  "0.1"  = "#A9D9E8",
+  "0.25" = "#87B6DD",
+  "0.5"  = "#4C70B6",
+  "0.75" = "#101A78"
+)
+
+# Paleta azul para los cinco valores de theta
+theta_colors <- c(
+  "0.5" = "#A9D9E8",
+  "1"   = "#87B6DD",
+  "1.5" = "#688FC9",
+  "2"   = "#304C9B",
+  "3"   = "#101A78"
+)
+```
+
+
+
+# Numerical definitions
+
+The finite-rank CRIF is computed directly from its defining sum. The limiting function is evaluated using `expm1()`, which improves numerical accuracy when $\theta$ is close to one.
+
+```{r functions}
+crif_sk <- function(s, k, theta) {
+  stopifnot(length(s)==1L, length(k)==1L, length(theta)==1L,
+            is.finite(s), is.finite(k), is.finite(theta),
+            s >= 1, k >= s, s == floor(s), k == floor(k), theta > 0)
+  (k-s+1) / sum((s / seq.int(s, k))^theta)
+}
+
+Mfun <- function(lambda, theta) {
+  stopifnot(
+    all(is.finite(lambda)),
+    all(is.finite(theta)),
+    all(lambda > 0 & lambda < 1),
+    all(theta > 0)
+  )
+
+  n <- max(length(lambda), length(theta))
+  stopifnot(n %% length(lambda) == 0,
+            n %% length(theta) == 0)
+
+  lambda <- rep_len(lambda, n)
+  theta  <- rep_len(theta, n)
+
+  L <- -log(lambda)
+  t <- (theta - 1) * L
+
+  ratio <- ifelse(
+    abs(t) < 1e-5,
+    1 + t/2 + t^2/6 + t^3/24 + t^4/120,
+    expm1(t) / ifelse(t == 0, 1, t)
+  )
+
+  denominator <- lambda^theta * L * ratio
+
+  (1 - lambda) / denominator
+}
+
+# Mathematical validation
+stopifnot(
+  abs(Mfun(0.1, 2) - 10) < 1e-10,
+  abs(Mfun(0.5, 1) - 1/log(2)) < 1e-10,
+  abs(Mfun(0.25, 0.5) - 1.5) < 1e-10
+)
+
+# Sanity checks
+#stopifnot(abs(Mfun(0.5, 1) - 1/log(2)) < 1e-12)
+#stopifnot(abs(crif_sk(1, 1, 2) - 1) < 1e-12)
+```
+
+# Experiment design
+
+We use four proportional-rank fractions, five power-law exponents, and seven increasing maximum ranks. The integer reference rank is $s_k=\max\{1,\lfloor\lambda k\rfloor\}$, so that $s_k/k\to\lambda$ and every evaluated block is valid.
+
+```{r design}
+lambdas <- c(0.10, 0.25, 0.50, 0.75)
+thetas  <- c(0.50, 1.00, 1.50, 2.00, 3.00)
+ks      <- c(50, 100, 250, 500, 1000, 2500, 5000)
+
+n_cases <- length(lambdas)*length(thetas)*length(ks)
+cat("Number of finite-rank comparisons:", n_cases, "\n")
+```
+
+# Finite-rank convergence and errors
+
+For each configuration, we compute the absolute error $E_{\rm abs}=|C_\theta(s_k,k)-\mathcal M(\lambda,\theta)|$ and the relative error $E_{\rm rel}=E_{\rm abs}/\mathcal M(\lambda,\theta)$.
+
+```{r convergence}
+dat <- expand.grid(lambda=lambdas, theta=thetas, k=ks) |>
+  mutate(s=pmax(1L, floor(lambda*k))) |>
+  rowwise() |>
+  mutate(finite=crif_sk(s, k, theta),
+         limit=Mfun(lambda, theta),
+         abs_error=abs(finite-limit),
+         rel_error=abs_error/limit) |>
+  ungroup() |>
+  arrange(theta, lambda, k)
+
+write.csv(dat, file.path(out_dir, "experiment2_multiscale_convergence.csv"),
+          row.names=FALSE)
+
+kable(head(dat, 12), digits=6,
+      caption="Selected finite-rank CRIF values and convergence errors.")
+```
+
+## Convergence curves
+
+The following plot displays the absolute approximation error on logarithmic axes. Each panel fixes the power-law exponent, and each curve corresponds to a proportional-rank fraction. The plotted points are computed values rather than fitted asymptotic rates.
+
+
+```{r error-curves, fig.height=6.4}
+
+# Gráfico de convergencia
+p_error <- ggplot(
+  dat,
+  aes(
+    x = k,
+    y = abs_error,
+    color = factor(lambda),
+    group = factor(lambda)
+  )
+) +
+  geom_line(linewidth = 0.75, linetype = "solid") +
+  geom_point(size = 1.5) +
+
+  # Paneles con el símbolo griego theta
+  facet_wrap(
+    ~ theta,
+    ncol = 3,
+    labeller = label_bquote(theta == .(theta))
+    )  +
+
+  # Eje X en escala logarítmica
+  scale_x_log10(
+    breaks = ks,
+    labels = scales::label_number(big.mark = " ")
+  ) +
+
+  # Eje Y con potencias de diez
+  scale_y_log10(
+    breaks = 10^seq(-8, 2, by = 2),
+    labels = scales::label_math(10^.x, format = log10)
+  ) +
+
+  # Leyendas y nombres de los ejes
+  labs(
+    x = "Maximum rank k (log scale)",
+    y = "Absolute convergence error (log scale)",
+    color = expression(lambda)
+  ) +
+
+  # Estilo gráfico
+  theme_crif() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    strip.text = element_text(size = 11)
+  ) +
+  
+  scale_color_manual(
+  values = lambda_colors,
+  name = expression(lambda)
+) 
+
+# Guardar en PNG (600 dpi) y PDF
+save_plot(
+  p_error,
+  "Figure_exp2_convergence_errors",
+  width = 8.4,
+  height = 6.4
+)
+
+p_error
+```
+
+
+## Summary table
+
+The table reports the approximation errors at the largest evaluated rank ($k=5000$), making the accuracy directly comparable across $\lambda$ and $\theta$.
+
+```{r error-summary}
+summary_final <- dat |>
+  filter(k == max(ks)) |>
+  select(theta, lambda, k, s, finite, limit, abs_error, rel_error) |>
+  arrange(theta, lambda)
+
+write.csv(summary_final,
+          file.path(out_dir, "experiment2_error_summary_k5000.csv"),
+          row.names=FALSE)
+
+kable(summary_final, digits=6,
+      caption="CRIF convergence accuracy at k = 5000.")
+```
+
+# Limiting multiscale dominance profiles
+
+The theoretical profiles $\lambda\mapsto\mathcal M(\lambda,\theta)$ illustrate how multiscale dominance changes with the relative reference rank. For every fixed $\theta>0$, the limit approaches one as $\lambda\to1$.
+
+
+```{r profiles}
+lam <- seq(0.03, 0.99, length.out = 500)
+
+curves <- expand.grid(
+  lambda = lam,
+  theta = thetas
+) |>
+  mutate(
+    M = Mfun(lambda, theta),
+    theta = factor(theta)
+  )
+
+p_profiles <- ggplot(
+  curves,
+  aes(
+    x = lambda,
+    y = M,
+    color = theta,
+    group = theta
+  )
+) +
+  geom_line(
+    linewidth = 1.1,
+    linetype = "solid"
+  ) +
+  scale_color_manual(
+    values = theta_colors,
+    name = expression(theta)
+  ) +
+  labs(
+    x = expression(lambda == s/k),
+    y = expression(M(lambda, theta))
+  ) +
+  theme_crif()
+
+save_plot(
+  p_profiles,
+  "Figure_multiscale_profiles",
+  width = 7.2,
+  height = 5
+)
+
+p_profiles
+```
+
+
+# Multiscale dominance surface
+
+The heatmap shows $\log(1+\mathcal M(\lambda,\theta))$, which compresses the range of the limiting function without changing its ordering. The dashed line at $\theta=1$ is a reference line identifying the critical exponent in the small-$\lambda$ asymptotic regimes; it is not a discontinuity of $\mathcal M$.
+
+```{r surface}
+surf <- expand.grid(lambda=seq(0.03, 0.99, length.out=250),
+                    theta=seq(0.1, 3.5, length.out=220)) |>
+  mutate(M=Mfun(lambda, theta))
+
+p_surface <- ggplot(surf, aes(x=lambda, y=theta, fill=log1p(M))) +
+  geom_raster() +
+  geom_hline(yintercept=1, linetype="dashed", linewidth=0.65,
+             color="white") +
+  scale_fill_gradientn(
+  colours = c(
+    "#E3F3F8",
+    "#A9D9E8",
+    "#87B6DD",
+    "#688FC9",
+    "#4C70B6",
+    "#304C9B",
+    "#101A78"
+  ),
+  name = expression(log(1 + M))
+) +
+  labs(x=expression(lambda == s/k), y=expression(theta),
+       fill=expression(log(1+M)),
+       title="Limiting multiscale dominance surface") +
+  theme(legend.position="right")
+
+save_plot(p_surface, "Figure_multiscale_surface", width=7.2, height=5.2)
+p_surface
+```
+
+# Numerical diagnostics and interpretation
+
+The convergence theorem predicts that the absolute errors should tend to zero for each fixed $(\lambda,\theta)$ as $k$ increases. Because $s_k$ is integer-valued, finite-rank errors need not decrease monotonically at every step. The following diagnostic reports the largest and median errors at each evaluated rank; these are descriptive numerical checks, not a proof of convergence.
+
+```{r diagnostics}
+error_by_k <- dat |>
+  group_by(k) |>
+  summarise(max_abs_error=max(abs_error),
+            median_abs_error=median(abs_error),
+            max_rel_error=max(rel_error),
+            .groups="drop")
+
+write.csv(error_by_k,
+          file.path(out_dir, "experiment2_error_by_rank.csv"),
+          row.names=FALSE)
+
+kable(error_by_k, digits=6,
+      caption="Error diagnostics aggregated across all exponent and rank-fraction combinations.")
+```
+
+# Reproducibility and exported files
+
+All results are deterministic. Re-running this document recreates three publication-ready figures in PNG (600 dpi) and vector PDF formats, as well as the complete convergence dataset and two CSV summaries.
+
+```{r session-info}
+print(sessionInfo())
+```

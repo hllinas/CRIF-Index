@@ -1,0 +1,202 @@
+---
+title: "CRIF reproducible experiment"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo=TRUE,
+  warning=FALSE,
+  message=FALSE
+)
+
+# Load required packages
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Create output directories
+dir.create("../figures", showWarnings=FALSE, recursive=TRUE)
+dir.create("../outputs", showWarnings=FALSE, recursive=TRUE)
+
+# Set graphical theme
+theme_set(theme_minimal(base_size=12))
+
+# Save figures in publication formats
+save_plot <- function(p, stem, width=7.2, height=5.0) {
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".png")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    dpi=600
+  )
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".pdf")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    device="pdf"
+  )
+}
+
+
+```
+
+
+# Experiment 1: Exact and asymptotic power-law CRIF
+
+```{r functions}
+crif_asym <- function(k, theta) {
+  if (abs(theta - 1) < 1e-12) return(k / log(k))
+  if (theta < 1) return((1 - theta) * k^theta)
+  return(k / VGAM::zeta(theta))
+}
+
+H <- function(k, theta) {
+  sum((1:k)^(-theta))
+}
+
+crif1 <- function(k, theta) {
+  k / H(k, theta)
+}
+```
+
+```{r compute}
+theta_values <- c(0.5, 0.9, 1, 1.2, 2, 3)
+k_values <- unique(round(exp(seq(log(5), log(10000), length.out=250))))
+
+dat <- expand.grid(k=k_values, theta=theta_values) |>
+  rowwise() |>
+  mutate(exact=crif1(k, theta),
+         asymptotic=crif_asym(k, theta),
+         relative_error=abs(exact-asymptotic)/exact) |>
+  ungroup()
+
+write.csv(dat, "../outputs/experiment1_asymptotics.csv", row.names=FALSE)
+```
+
+
+```{r graphical-style}
+# Exponent labels
+theta_labels <- c("0.5", "0.9", "1", "1.2", "2", "3")
+
+# Blue palette inspired by the RIF paper
+rif_colors <- c(
+  "0.5" = "#A9D9E8",
+  "0.9" = "#87B6DD",
+  "1"   = "#688FC9",
+  "1.2" = "#4C70B6",
+  "2"   = "#304C9B",
+  "3"   = "#101A78"
+)
+
+
+# Consistent legend order
+dat <- dat |>
+  mutate(theta_group = factor(
+    as.character(theta),
+    levels = theta_labels
+  ))
+
+# Publication-oriented theme
+theme_crif <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.major = element_line(
+        color = "grey85", linewidth = 0.35
+      ),
+      panel.grid.minor = element_line(
+        color = "grey93", linewidth = 0.20
+      ),
+      axis.title = element_text(size = 12),
+      axis.text = element_text(size = 10, color = "grey25"),
+      legend.position = "right",
+      legend.title = element_text(size = 12),
+      legend.text = element_text(size = 10),
+      legend.key.width = grid::unit(1.4, "cm"),
+      plot.margin = margin(10, 12, 10, 10)
+    )
+}
+```
+
+
+
+
+
+```{r figure}
+p <- ggplot(
+  dat,
+  aes(
+    x = k,
+    y = exact,
+    color = theta_group,
+    group = theta_group
+  )
+) +
+  geom_line(linewidth = 1.1, linetype = "solid") +
+  scale_color_manual(
+    values = rif_colors,
+    name = expression(theta)
+  ) +
+  scale_x_log10(
+    breaks = c(10, 100, 1000, 10000),
+    labels = scales::label_number()
+  ) +
+  scale_y_log10(
+    labels = scales::label_math(10^.x, format = log10)
+  ) +
+  labs(
+    x = "Maximum rank (k)",
+    y = expression(C[theta](1,k))
+  ) +
+  theme_crif()
+
+save_plot(p, "Figure_powerlaw_CRIF_profiles")
+p
+```
+
+
+
+
+
+```{r approximation}
+p2 <- ggplot(
+  dat,
+  aes(
+    x = k,
+    y = relative_error,
+    color = theta_group,
+    group = theta_group
+  )
+) +
+  geom_line(linewidth = 1.1, linetype = "solid") +
+  scale_color_manual(
+    values = rif_colors,
+    name = expression(theta)
+  ) +
+  scale_x_log10(
+    breaks = c(10, 100, 1000, 10000),
+    labels = scales::label_number()
+  ) +
+  scale_y_log10(
+  labels = scales::label_math(10^.x, format = log10)
+  ) +
+  labs(
+    x = "Maximum rank (k)",
+    y = "Relative approximation error"
+  ) +
+  theme_crif()
+
+save_plot(p2, "Figure_CRIF_asymptotic_error")
+p2
+```
+
+

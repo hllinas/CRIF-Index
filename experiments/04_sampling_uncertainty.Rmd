@@ -1,0 +1,568 @@
+---
+title: "CRIF reproducible experiment"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo=TRUE,
+  warning=FALSE,
+  message=FALSE
+)
+
+# Load required packages
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Create output directories
+dir.create("../figures", showWarnings=FALSE, recursive=TRUE)
+dir.create("../outputs", showWarnings=FALSE, recursive=TRUE)
+
+# Set graphical theme
+theme_set(theme_minimal(base_size=12))
+
+# Save figures in publication formats
+save_plot <- function(p, stem, width=7.2, height=5.0) {
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".png")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    dpi=600
+  )
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".pdf")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    device="pdf"
+  )
+}
+
+
+```
+
+# Experiment 4: Monte Carlo sampling uncertainty
+
+This script evaluates the plug-in estimator under a finite discrete power law.
+The exponent estimator is the multinomial maximum-likelihood estimator on the
+known rank support. Bootstrap intervals re-estimate theta in every bootstrap sample.
+
+```{r functions, eval=FALSE}
+pl_prob <- function(n,theta) {
+  p <- (1:n)^(-theta); p/sum(p)
+}
+
+fit_theta_counts <- function(counts) {
+
+  n <- length(counts)
+  N <- sum(counts)
+  logr <- log(seq_len(n))
+
+  S <- sum(counts * logr)
+
+  obj <- function(theta) {
+    logZ <- log(sum(exp(-theta * logr)))
+    N * logZ + theta * S
+  }
+
+  optimize(
+    obj,
+    interval = c(0.05, 5)
+  )$minimum
+}
+
+crif1 <- function(k,theta) k/sum((1:k)^(-theta))
+dcrif <- function(k,theta) {
+  H <- sum((1:k)^(-theta))
+  k*sum((1:k)^(-theta)*log(1:k))/H^2
+}
+theta_se_numeric <- function(counts, theta_hat) {
+  f <- function(th) {
+    p <- pl_prob(length(counts),th)
+    -sum(counts*log(p))
+  }
+  h <- 1e-4
+  second <- (f(theta_hat+h)-2*f(theta_hat)+f(theta_hat-h))/h^2
+  sqrt(1/second)
+}
+```
+
+
+
+```{r functions_optimo}
+
+# ============================================================
+# Discrete power-law model
+# ============================================================
+
+pl_prob <- function(n, theta) {
+  r <- seq_len(n)
+  p <- r^(-theta)
+  p / sum(p)
+}
+
+# CRIF at the first reference rank
+crif1 <- function(k, theta) {
+  k / sum(seq_len(k)^(-theta))
+}
+
+# Derivative of CRIF with respect to theta
+dcrif <- function(k, theta) {
+  r <- seq_len(k)
+  w <- r^(-theta)
+  H <- sum(w)
+
+  k * sum(w * log(r)) / H^2
+}
+
+# ============================================================
+# Precompute support quantities
+# ============================================================
+
+make_model <- function(n) {
+  logr <- log(seq_len(n))
+
+  list(
+    n = n,
+    logr = logr
+  )
+}
+
+# Expected log-rank and variance under power law
+model_moments <- function(theta, model) {
+
+  w <- exp(-theta * model$logr)
+  p <- w / sum(w)
+
+  mu <- sum(p * model$logr)
+  variance <- sum(p * (model$logr - mu)^2)
+
+  c(mu = mu, variance = variance)
+}
+
+# ============================================================
+# MLE using sufficient statistic
+# ============================================================
+
+fit_theta_stat <- function(S, N, model) {
+
+  obj <- function(theta) {
+    logZ <- log(sum(exp(-theta * model$logr)))
+    N * logZ + theta * S
+  }
+
+  optimize(
+    obj,
+    interval = c(0.05, 5),
+    tol = 1e-8
+  )$minimum
+}
+
+# Fisher-information standard error
+theta_se_fisher <- function(theta_hat, N, model) {
+
+  moments <- model_moments(theta_hat, model)
+
+  1 / sqrt(N * moments["variance"])
+}
+
+# ============================================================
+# Fast bootstrap MLE via inverse moment matching
+# ============================================================
+
+make_theta_inverse <- function(model,
+                               theta_min = 0.05,
+                               theta_max = 5,
+                               grid_size = 20001) {
+
+  theta_grid <- seq(
+    theta_min,
+    theta_max,
+    length.out = grid_size
+  )
+
+  mu_grid <- vapply(
+    theta_grid,
+    function(th) model_moments(th, model)["mu"],
+    numeric(1)
+  )
+
+  function(sample_mean_logrank) {
+
+    approx(
+      x = rev(mu_grid),
+      y = rev(theta_grid),
+      xout = sample_mean_logrank,
+      rule = 2,
+      ties = "ordered"
+    )$y
+  }
+}
+
+```
+
+
+
+
+
+
+```{r settings}
+set.seed(20261003)
+support_n <- 200
+theta_values <- c(.7,1,1.5,2)
+N_values <- c(250,500,1000,2500,5000)
+k_values <- c(10,50,100)
+R <- 1000      # increase to 1000 or more for final paper
+B <- 999      # increase to 999 for final paper
+#R <- 500      # increase to 1000 or more for final paper
+#B <- 299      # increase to 999 for final paper
+#R <- 30
+#B <- 49
+```
+
+
+```{r simulation}
+
+# ============================================================
+# Optimized Monte Carlo simulation
+# ============================================================
+
+model <- make_model(support_n)
+
+# Build inverse mapping once
+theta_inverse <- make_theta_inverse(
+  model,
+  theta_min = 0.05,
+  theta_max = 5,
+  grid_size = 20001
+)
+
+out <- vector(
+  "list",
+  length(theta_values) *
+    length(N_values) *
+    R * length(k_values)
+)
+
+z <- qnorm(0.975)
+idx <- 1
+
+for (theta in theta_values) {
+
+  p <- pl_prob(support_n, theta)
+
+  for (N in N_values) {
+
+    for (rep in seq_len(R)) {
+
+      # Monte Carlo sample
+      counts <- as.vector(
+        rmultinom(1, N, p)
+      )
+
+      # Sufficient statistic
+      S <- sum(counts * model$logr)
+
+      # Maximum likelihood estimate
+      th <- fit_theta_stat(S, N, model)
+
+      # Fisher-information standard error
+      se_th <- theta_se_fisher(th, N, model)
+
+      # Parametric bootstrap
+      p_boot <- pl_prob(support_n, th)
+
+      boot_counts <- rmultinom(
+        B,
+        size = N,
+        prob = p_boot
+      )
+
+      # Bootstrap sufficient statistics
+      boot_mean_logrank <- as.vector(
+        crossprod(model$logr, boot_counts)
+      ) / N
+
+      # Fast bootstrap exponent estimates
+      boot_th <- theta_inverse(
+        boot_mean_logrank
+      )
+
+      # Bootstrap percentile interval for theta
+      theta_ci <- quantile(
+        boot_th,
+        probs = c(0.025, 0.975),
+        names = FALSE
+      )
+
+      # Evaluate the three maximum ranks
+      for (k in k_values) {
+
+        truth <- crif1(k, theta)
+        est <- crif1(k, th)
+
+        # Delta-method interval
+        seC <- abs(dcrif(k, th)) * se_th
+
+        lo_d <- est - z * seC
+        hi_d <- est + z * seC
+
+        # Bootstrap interval:
+        # monotone transformation of theta limits
+        ci_b <- c(
+          crif1(k, theta_ci[1]),
+          crif1(k, theta_ci[2])
+        )
+
+        out[[idx]] <- data.frame(
+          theta = theta,
+          N = N,
+          k = k,
+          rep = rep,
+          truth = truth,
+          estimate = est,
+          delta_cover = (
+            lo_d <= truth & truth <= hi_d
+          ),
+          boot_cover = (
+            ci_b[1] <= truth &
+              truth <= ci_b[2]
+          )
+        )
+
+        idx <- idx + 1
+      }
+    }
+
+    cat(
+      "Completed: theta =", theta,
+      "| N =", N, "\n"
+    )
+
+    flush.console()
+  }
+}
+
+# ============================================================
+# Summarize simulation results
+# ============================================================
+
+sim <- dplyr::bind_rows(out)
+
+summary <- sim |>
+  group_by(theta, N, k) |>
+  summarise(
+    bias = mean(estimate - truth),
+    rmse = sqrt(mean((estimate - truth)^2)),
+    delta_coverage = mean(delta_cover),
+    bootstrap_coverage = mean(boot_cover),
+    .groups = "drop"
+  )
+
+write.csv(
+  summary,
+  "../outputs/experiment4_sampling_summary.csv",
+  row.names = FALSE
+)
+
+# Save complete Monte Carlo results
+saveRDS(
+  sim,
+  "../outputs/experiment4_simulation_full.rds"
+)
+
+summary
+```
+
+
+
+
+```{r rmse-figure}
+
+# Blue palette for the three maximum ranks
+k_colors <- c(
+  "10"  = "#A9D9E8",
+  "50"  = "#4C70B6",
+  "100" = "#101A78"
+)
+
+p <- ggplot(
+  summary,
+  aes(
+    x = N,
+    y = rmse,
+    color = factor(k),
+    group = factor(k)
+  )
+) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.0) +
+
+  scale_color_manual(
+    values = k_colors,
+    name = "k"
+  ) +
+
+  scale_x_log10(
+    breaks = c(250, 500, 1000, 2500, 5000),
+    labels = scales::label_number(big.mark = ",")
+  ) +
+
+  facet_wrap(
+    ~theta,
+    ncol = 2,
+    scales = "free_y",
+    labeller = label_bquote(theta == .(theta))
+  ) +
+
+  labs(
+    x = "Sample size (N)",
+    y = "RMSE"
+  ) +
+
+  theme(
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10),
+    strip.text = element_text(size = 11),
+    legend.position = "right",
+    legend.title = element_text(size = 11),
+    legend.text = element_text(size = 10),
+    panel.spacing = grid::unit(1.2, "lines"),
+    plot.margin = margin(12, 15, 12, 12)
+  )
+
+p
+
+save_plot(
+  p,
+  "Figure_CRIF_RMSE",
+  width = 8.5,
+  height = 6.0
+)
+```
+
+
+
+```{r coverage-figure}
+
+covdat <- summary |>
+  select(theta, N, k,
+         delta_coverage,
+         bootstrap_coverage) |>
+  pivot_longer(
+    cols = ends_with("coverage"),
+    names_to = "method",
+    values_to = "coverage"
+  ) |>
+  mutate(
+    method = factor(
+      method,
+      levels = c("delta_coverage", "bootstrap_coverage"),
+      labels = c("Delta method", "Bootstrap")
+    ),
+    deviation = 100 * (coverage - 0.95)
+  )
+
+method_colors <- c(
+  "Delta method" = "#87B6DD",
+  "Bootstrap" = "#101A78"
+)
+
+
+# Average coverage deviation across the three k values
+
+covdat <- covdat |>
+  group_by(theta, N, method) |>
+  summarise(
+    deviation = mean(deviation),
+    .groups = "drop"
+  )
+
+p2 <- ggplot(
+  covdat,
+  aes(
+    x = N,
+    y = deviation,
+    color = method,
+    group = method
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    color = "gray40",
+    linewidth = 0.65
+  ) +
+  geom_line(linewidth = 0.85) +
+  geom_point(size = 2.1) +
+
+  scale_color_manual(
+    values = method_colors,
+    name = NULL
+  ) +
+
+  scale_x_log10(
+    breaks = c(250, 500, 1000, 2500, 5000),
+    labels = scales::label_number(big.mark = ",")
+  ) +
+
+   scale_y_continuous(
+    breaks = scales::breaks_pretty(n = 6),
+    labels = function(x) {
+      paste0(ifelse(x > 0, "+", ""), x)
+    },
+    expand = expansion(mult = c(0.08, 0.08))
+  ) +
+
+  facet_wrap(
+    ~theta,
+    ncol = 2,
+    labeller = label_bquote(theta == .(theta))
+  ) +
+
+  labs(
+    x = "Sample size (N)",
+    y = "Coverage deviation (pp)"
+    ) + 
+
+  theme_minimal(base_size = 12) +
+
+  theme(
+    panel.grid.minor = element_blank(),
+  
+    panel.grid.major.x = element_line(
+      color = "gray90",
+      linewidth = 0.3
+    ),
+  
+    panel.grid.major.y = element_line(
+      color = "gray90",
+      linewidth = 0.3
+    ),
+  
+    panel.spacing = grid::unit(1.2, "lines"),
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10),
+    strip.text = element_text(size = 11),
+    legend.position = "bottom",
+    legend.text = element_text(size = 11),
+    plot.margin = margin(12, 15, 12, 15)
+  )
+
+p2
+
+save_plot(
+  p2,
+  "Figure_CRIF_coverage_deviation",
+  width = 8.5,
+  height = 6.0
+)
+```

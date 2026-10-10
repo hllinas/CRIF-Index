@@ -1,0 +1,181 @@
+s,k,group,method,crif,reference_keyword,endpoint_keyword
+1,1,Author keywords,Empirical frequencies,1,COVID-19,COVID-19
+1,2,Author keywords,Empirical frequencies,1.2,COVID-19,vulnerability
+2,2,Author keywords,Empirical frequencies,1,vulnerability,vulnerability
+1,3,Author keywords,Empirical frequencies,1.2857142857142858,COVID-19,community resilience
+2,3,Author keywords,Empirical frequencies,1,vulnerability,community resilience
+3,3,Author keywords,Empirical frequencies,1,community resilience,community resilience
+1,4,Author keywords,Empirical frequencies,1.348314606741573,COVID-19,climate change
+2,4,Author keywords,Empirical frequencies,1.0169491525423728,vulnerability,climate change
+3,4,Author keywords,Empirical frequencies,1.0256410256410255,community resilience,climate change
+4,4,Author keywords,Empirical frequencies,1,climate change,climate change
+1,5,Author keywords,Empirical frequencies,1.4423076923076923,COVID-19,urban resilience
+2,5,Author keywords,Empirical frequencies,1.0810810810810811,vulnerability,urban resilience
+3,5,Author keywords,Empirical frequencies,1.1111111111111112,community resilience,urban resilience
+4,5,Author keywords,Empirical frequencies,1.1176470588235294,climate change,urban resilience
+5,5,Author keywords,Empirical frequencies,1,urban resilience,urban resilience
+1,6,Author keywords,Empirical frequencies,1.5126050420168067,COVID-19,social capital
+2,6,Author keywords,Empirical frequencies,1.1235955056179776,vulnerability,social capital
+3,6,Author keywords,Empirical frequencies,1.1594202898550725,community resilience,social capital
+4,6,Author keywords,Empirical frequencies,1.163265306122449,climate change,social capital
+5,6,Author keywords,Empirical frequencies,1,urban resilience,social capital
+6,6,Author keywords,Empirical frequencies,1,social capital,social capital
+1,7,Author keywords,Empirical frequencies,1.627906976744186,COVID-19,adaptive capacity
+2,7,Author keywords,Empirical frequencies,1.2121212121212122,vulnerability,adaptive capacity
+3,7,Author keywords,Empirical frequencies,1.2658227848101267,community resilience,adaptive capacity
+4,7,Author keywords,Empirical frequencies,1.2881355932203389,climate change,adaptive capacity
+5,7,Author keywords,Empirical frequencies,1.125,urban resilience,adaptive capacity
+6,7,Author keywords,Empirical frequencies,1.2,social capital,adaptive capacity
+7,7,Author keywords,Empirical frequencies,1,adaptive capacity,adaptive capacity
+1,8,Author keywords,Empirical frequencies,1.7266187050359711,COVID-19,migration
+2,8,Author keywords,Empirical frequencies,1.2844036697247707,vulnerability,migration
+3,8,Author keywords,Empirical frequencies,1.348314606741573,community resilience,migration
+4,8,Author keywords,Empirical frequencies,1.3768115942028984,climate change,migration
+5,8,Author keywords,Empirical frequencies,1.2,urban resilience,migration
+6,8,Author keywords,Empirical frequencies,1.2857142857142858,social capital,migration
+7,8,Author keywords,Empirical frequencies,1,adaptive capacity,migration
+8,8,Author keywords,Empirical frequencies,1,migration,migration
+1,9,Author keywords,Empirical frequencies,1.8243243243243243,COVID-19,adaptation
+2,9,Author keywords,Empirical frequencies,1.3559322033898304,vulnerability,adaptation
+3,9,Author keywords,Empirical frequencies,1.4285714285714286,community resilience,adaptation
+4,9,Author keywords,Empirical frequencies,1.4615384615384615,climate change,adaptation
+5,9,Author keywords,Empirical frequencies,1.271186440677966,urban resilience,adaptation
+6,9,Author keywords,Empirical frequencies,1.3636363636363635,social capital,adaptation
+7,9,Author keywords,Empirical frequencies,1.0344827586206897,adaptive capacity,adaptation
+8,9,Author keywords,Empirical frequencies,1.0526315789473684,migration,adaptation
+9,9,Author keywords,Empirical frequencies,1,adaptation,adaptation
+1,1,Author keywords,Fitted RIF,1,COVID-19,COVID-19
+1,2,Author keywords,Fitted RIF,1.464524765729585,COVID-19,vulnerability
+2,2,Author keywords,Fitted RIF,1,vulnerability,vulnerability
+1,3,Author keywords,Fitted RIF,1.9420669969121362,COVID-19,community resilience
+2,3,Author keywords,Fitted RIF,1.3423899975955758,vulnerability,community resilience
+3,3,Author keywords,Fitted RIF,1,community resilience,community resilience
+1,4,Author keywords,Fitted RIF,2.4253769504817413,COVID-19,climate change
+2,4,Author keywords,Fitted RIF,1.689532559403859,vulnerability,climate change
+3,4,Author keywords,Fitted RIF,1.2631648409660816,community resilience,climate change
+4,4,Author keywords,Fitted RIF,1,climate change,climate change
+1,5,Author keywords,Fitted RIF,2.913087704115774,COVID-19,urban resilience
+2,5,Author keywords,Fitted RIF,2.041512403428555,vulnerability,urban resilience
+3,5,Author keywords,Fitted RIF,1.5319414072099236,community resilience,urban resilience
+4,5,Author keywords,Fitted RIF,1.2174161896974651,climate change,urban resilience
+5,5,Author keywords,Fitted RIF,1,urban resilience,urban resilience
+1,6,Author keywords,Fitted RIF,3.4068287750109114,COVID-19,social capital
+2,6,Author keywords,Fitted RIF,2.4017720503837676,vulnerability,social capital
+3,6,Author keywords,Fitted RIF,1.811357737119305,community resilience,social capital
+4,6,Author keywords,Fitted RIF,1.4483082868396406,climate change,social capital
+5,6,Author keywords,Fitted RIF,1.199989253667186,urban resilience,social capital
+6,6,Author keywords,Fitted RIF,1,social capital,social capital
+1,7,Author keywords,Fitted RIF,3.9083887389075618,COVID-19,adaptive capacity
+2,7,Author keywords,Fitted RIF,2.773363480448168,vulnerability,adaptive capacity
+3,7,Author keywords,Fitted RIF,2.1053119458906338,community resilience,adaptive capacity
+4,7,Author keywords,Fitted RIF,1.6970122949287172,climate change,adaptive capacity
+5,7,Author keywords,Fitted RIF,1.4210403522114978,urban resilience,adaptive capacity
+6,7,Author keywords,Fitted RIF,1.200007164221876,social capital,adaptive capacity
+7,7,Author keywords,Fitted RIF,1,adaptive capacity,adaptive capacity
+1,8,Author keywords,Fitted RIF,4.4115848070188735,COVID-19,migration
+2,8,Author keywords,Fitted RIF,3.1465356379652145,vulnerability,migration
+3,8,Author keywords,Fitted RIF,2.4000608973616258,community resilience,migration
+4,8,Author keywords,Fitted RIF,1.9444976519833495,climate change,migration
+5,8,Author keywords,Fitted RIF,1.6363514246367146,urban resilience,migration
+6,8,Author keywords,Fitted RIF,1.3846288970139224,social capital,migration
+7,8,Author keywords,Fitted RIF,1.1428607980349765,adaptive capacity,migration
+8,8,Author keywords,Fitted RIF,1,migration,migration
+1,9,Author keywords,Fitted RIF,4.902507719912213,COVID-19,adaptation
+2,9,Author keywords,Fitted RIF,3.4997159637992348,vulnerability,adaptation
+3,9,Author keywords,Fitted RIF,2.6667396374018053,community resilience,adaptation
+4,9,Author keywords,Fitted RIF,2.153909213010601,climate change,adaptation
+5,9,Author keywords,Fitted RIF,1.7999881790377537,urban resilience,adaptation
+6,9,Author keywords,Fitted RIF,1.5000181904251204,social capital,adaptation
+7,9,Author keywords,Fitted RIF,1.2000053731182891,adaptive capacity,adaptation
+8,9,Author keywords,Fitted RIF,1,migration,adaptation
+9,9,Author keywords,Fitted RIF,1,adaptation,adaptation
+1,1,Index keywords,Empirical frequencies,1,climate change,climate change
+1,2,Index keywords,Empirical frequencies,1.1428571428571428,climate change,human
+2,2,Index keywords,Empirical frequencies,1,human,human
+1,3,Index keywords,Empirical frequencies,1.263157894736842,climate change,vulnerability
+2,3,Index keywords,Empirical frequencies,1.0909090909090908,human,vulnerability
+3,3,Index keywords,Empirical frequencies,1,vulnerability,vulnerability
+1,4,Index keywords,Empirical frequencies,1.3445378151260505,climate change,decision making
+2,4,Index keywords,Empirical frequencies,1.139240506329114,human,decision making
+3,4,Index keywords,Empirical frequencies,1.0204081632653061,vulnerability,decision making
+4,4,Index keywords,Empirical frequencies,1,decision making,decision making
+1,5,Index keywords,Empirical frequencies,1.4388489208633093,climate change,COVID-19
+2,5,Index keywords,Empirical frequencies,1.2121212121212122,human,COVID-19
+3,5,Index keywords,Empirical frequencies,1.0869565217391304,vulnerability,COVID-19
+4,5,Index keywords,Empirical frequencies,1.0909090909090908,decision making,COVID-19
+5,5,Index keywords,Empirical frequencies,1,COVID-19,COVID-19
+1,6,Index keywords,Empirical frequencies,1.5384615384615385,climate change,sustainability
+2,6,Index keywords,Empirical frequencies,1.293103448275862,human,sustainability
+3,6,Index keywords,Empirical frequencies,1.1627906976744187,vulnerability,sustainability
+4,6,Index keywords,Empirical frequencies,1.180327868852459,decision making,sustainability
+5,6,Index keywords,Empirical frequencies,1.0810810810810811,COVID-19,sustainability
+6,6,Index keywords,Empirical frequencies,1,sustainability,sustainability
+1,7,Index keywords,Empirical frequencies,1.6184971098265897,climate change,sustainable development
+2,7,Index keywords,Empirical frequencies,1.3533834586466165,human,sustainable development
+3,7,Index keywords,Empirical frequencies,1.2135922330097086,vulnerability,sustainable development
+4,7,Index keywords,Empirical frequencies,1.2307692307692308,decision making,sustainable development
+5,7,Index keywords,Empirical frequencies,1.1111111111111112,COVID-19,sustainable development
+6,7,Index keywords,Empirical frequencies,1,sustainability,sustainable development
+7,7,Index keywords,Empirical frequencies,1,sustainable development,sustainable development
+1,8,Index keywords,Empirical frequencies,1.6842105263157894,climate change,adaptive management
+2,8,Index keywords,Empirical frequencies,1.4,human,adaptive management
+3,8,Index keywords,Empirical frequencies,1.25,vulnerability,adaptive management
+4,8,Index keywords,Empirical frequencies,1.263157894736842,decision making,adaptive management
+5,8,Index keywords,Empirical frequencies,1.1267605633802817,COVID-19,adaptive management
+6,8,Index keywords,Empirical frequencies,1,sustainability,adaptive management
+7,8,Index keywords,Empirical frequencies,1,sustainable development,adaptive management
+8,8,Index keywords,Empirical frequencies,1,adaptive management,adaptive management
+1,9,Index keywords,Empirical frequencies,1.7475728155339805,climate change,disaster management
+2,9,Index keywords,Empirical frequencies,1.4457831325301205,human,disaster management
+3,9,Index keywords,Empirical frequencies,1.286764705882353,vulnerability,disaster management
+4,9,Index keywords,Empirical frequencies,1.2972972972972974,decision making,disaster management
+5,9,Index keywords,Empirical frequencies,1.1494252873563218,COVID-19,disaster management
+6,9,Index keywords,Empirical frequencies,1.0149253731343284,sustainability,disaster management
+7,9,Index keywords,Empirical frequencies,1.02,sustainable development,disaster management
+8,9,Index keywords,Empirical frequencies,1.0303030303030303,adaptive management,disaster management
+9,9,Index keywords,Empirical frequencies,1,disaster management,disaster management
+1,1,Index keywords,Fitted RIF,1,climate change,climate change
+1,2,Index keywords,Fitted RIF,1.666277323544135,climate change,human
+2,2,Index keywords,Fitted RIF,1,human,human
+1,3,Index keywords,Fitted RIF,2.3466734554498347,climate change,vulnerability
+2,3,Index keywords,Fitted RIF,1.438768054853032,human,vulnerability
+3,3,Index keywords,Fitted RIF,1,vulnerability,vulnerability
+1,4,Index keywords,Fitted RIF,3.0344917925614343,climate change,decision making
+2,4,Index keywords,Fitted RIF,1.888381277508678,human,decision making
+3,4,Index keywords,Fitted RIF,1.3253037450913212,vulnerability,decision making
+4,4,Index keywords,Fitted RIF,1,decision making,decision making
+1,5,Index keywords,Fitted RIF,3.724878995387703,climate change,COVID-19
+2,5,Index keywords,Fitted RIF,2.3402335141447175,human,COVID-19
+3,5,Index keywords,Fitted RIF,1.6500042187368167,vulnerability,COVID-19
+4,5,Index keywords,Fitted RIF,1.2444444444444442,decision making,COVID-19
+5,5,Index keywords,Fitted RIF,1,COVID-19,COVID-19
+1,6,Index keywords,Fitted RIF,4.432332291165378,climate change,sustainability
+2,6,Index keywords,Fitted RIF,2.831305531720886,human,sustainability
+3,6,Index keywords,Fitted RIF,2.0370418595519175,vulnerability,sustainability
+4,6,Index keywords,Fitted RIF,1.5849043011112338,decision making,sustainability
+5,6,Index keywords,Fitted RIF,1.3599975272772231,COVID-19,sustainability
+6,6,Index keywords,Fitted RIF,1,sustainability,sustainability
+1,7,Index keywords,Fitted RIF,5.138701361447267,climate change,sustainable development
+2,7,Index keywords,Fitted RIF,3.3176227754593306,human,sustainable development
+3,7,Index keywords,Fitted RIF,2.412285751363847,vulnerability,sustainable development
+4,7,Index keywords,Fitted RIF,1.8983019769662803,decision making,sustainable development
+5,7,Index keywords,Fitted RIF,1.6451561642784356,COVID-19,sustainable development
+6,7,Index keywords,Fitted RIF,1.1428557513892068,sustainability,sustainable development
+7,7,Index keywords,Fitted RIF,1,sustainable development,sustainable development
+1,8,Index keywords,Fitted RIF,5.848407708008369,climate change,adaptive management
+2,8,Index keywords,Fitted RIF,3.8107822617542624,human,adaptive management
+3,8,Index keywords,Fitted RIF,2.79661582516977,vulnerability,adaptive management
+4,8,Index keywords,Fitted RIF,2.22221801347086,decision making,adaptive management
+5,8,Index keywords,Fitted RIF,1.9428505194950352,COVID-19,adaptive management
+6,8,Index keywords,Fitted RIF,1.3333320707046792,sustainability,adaptive management
+7,8,Index keywords,Fitted RIF,1.2000013636379132,sustainable development,adaptive management
+8,8,Index keywords,Fitted RIF,1,adaptive management,adaptive management
+1,9,Index keywords,Fitted RIF,6.559025538858422,climate change,disaster management
+2,9,Index keywords,Fitted RIF,4.305310786581062,human,disaster management
+3,9,Index keywords,Fitted RIF,3.181824569034386,vulnerability,disaster management
+4,9,Index keywords,Fitted RIF,2.5454494506063465,decision making,disaster management
+5,9,Index keywords,Fitted RIF,2.2368343291793966,COVID-19,disaster management
+6,9,Index keywords,Fitted RIF,1.5238085961623506,sustainability,disaster management
+7,9,Index keywords,Fitted RIF,1.3846179565655115,sustainable development,disaster management
+8,9,Index keywords,Fitted RIF,1.1428578385894168,adaptive management,disaster management
+9,9,Index keywords,Fitted RIF,1,disaster management,disaster management
