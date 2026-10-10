@@ -8,7 +8,7 @@ Reproducibility materials for the manuscript **Cumulative Relative Importance Fa
 - `empirical/`: R Markdown case study and the published top-nine keyword frequencies and fitted RIF values.
 - `outputs/`: supplied derived CSV results.
 - `reports/`: supplied rendered HTML reports.
-- `figures/`: destination for generated figures (not yet included in this package).
+- `figures/`: generated publication figures in PDF and PNG formats.
 
 ## Reproduction
 
@@ -26,7 +26,7 @@ rmarkdown::render('empirical/06_CRIF_Scopus_case_study_BOTH.Rmd', knit_root_dir=
 
 The four numerical experiments use paths relative to `experiments/` and generate files in `figures/` and `outputs/`. The empirical notebook now also writes to the shared root-level `figures/` and `outputs/` directories, exactly like the four numerical experiments. Its input file remains in `empirical/crif_keyword_data.csv`.
 
-**Important:** these instructions have not yet been executed end-to-end in an R runtime. Please validate the renders and outputs before publishing. The supplied CSV files and reports are retained as provided; they have not been independently recalculated.
+Reproducibility status: All five R Markdown notebooks were successfully rendered in R on Windows (October 10, 2026). The generated figures and numerical outputs are included in this repository. Independent verification of numerical results against the manuscript remains pending.
 
 ## Provenance
 
@@ -38,7 +38,7 @@ These top-nine derived data are not the complete Scopus export. Model-implied CR
 
 ## Before public release
 
-1. Add the final publication figures (PDF/PNG) if desired, or regenerate them using the notebooks.
-2. Run every notebook in a clean R session and check outputs against the manuscript.
+1. Verify the generated figures and numerical results against the manuscript.
+2. Test the reproduction script in a clean R session.
 3. Choose and add a license after reviewing ownership of code and derived data.
 4. Add a version tag or Zenodo DOI for a stable citation.
