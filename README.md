@@ -50,9 +50,21 @@ The original software code is distributed under the MIT License. The licensing a
 
 ## Citation
 
-If you use these materials, please cite the associated CRIF manuscript once its bibliographic information becomes available.
+If you use the code, data, or numerical results
+provided in this repository, please cite:
 
-The repository release corresponding to the submitted manuscript will be identified by a version tag.
+Llinas, H. (2026). *Cumulative Relative Importance
+Factor (CRIF): Reproducibility Materials*
+[Computer software and dataset].
+GitHub. https://github.com/hllinas/CRIF-Index
+
+This repository accompanies the manuscript
+*Cumulative Relative Importance Factor:
+Mathematical Foundations, Multiscale Dominance,
+and Statistical Inference for Ranked Distributions*.
+
+A version-specific DOI will be added when
+the corresponding release is archived in Zenodo.
 
 ## Before Public Release
 
