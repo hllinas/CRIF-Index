@@ -1,0 +1,238 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=23mm,top=23mm,bottom=24mm}
+\usepackage{graphicx,booktabs,amsmath,amssymb,array}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{pdflscape}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{5pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CRIF --- Supplementary Materials}
+\fancyhead[R]{\small Revised manuscript}
+\fancyfoot[C]{\small S\thepage}
+\setlength{\headheight}{14pt}
+\graphicspath{{figures/}}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Supplementary Materials\par}
+\vspace{6pt}
+{\large Cumulative Relative Importance Factor: Mathematical Foundations, Multiscale Dominance, and Statistical Inference for Ranked Distributions\par}
+\vspace{8pt}
+{\large Humberto Llinas\par}
+{\small Department of Mathematics, Physics, and Data Science, Universidad del Norte, Barranquilla, Colombia\par}
+{\small Supplement to the revised manuscript submitted to \emph{Mathematics}\par}
+\end{center}
+\vspace{4pt}
+This supplement provides additional graphical and numerical results for the sampling experiments and the two empirical applications described in the main manuscript. The accompanying CSV files preserve the detailed numerical outputs used in the analyses. The figures retain the original R-generated vector artwork.
+
+\section{Additional Monte Carlo Results}
+\subsection{Sampling uncertainty under correct model specification}
+Experiment~4 (Sections~2.10.4 and 3.4 of the main manuscript) considers six contiguous rank blocks, four exponents $\theta\in\{0.7,1,1.5,2\}$, and five sample sizes, with 1000 Monte Carlo replications for each exponent--sample-size combination. Figures~\ref{fig:rmse} and \ref{fig:coverage} isolate the first-rank blocks $[1,10]$, $[1,50]$, and $[1,100]$ as a complement to the general-block results in the main text.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.48\textheight,keepaspectratio]{Figure_CRIF_RMSE.pdf}
+\caption{Root mean squared error (RMSE) of the plug-in CRIF estimator for first-rank blocks $C_\theta(1,k)$, with $k\in\{10,50,100\}$, across sample sizes and power-law exponents under correct model specification.}
+\label{fig:rmse}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{Figure_CRIF_coverage_deviation.pdf}
+\caption{Mean signed deviation of empirical coverage from the nominal 95\% level, in percentage points, for the delta-method and parametric bootstrap intervals. For each exponent, sample size, and method, the deviations are averaged over the three first-rank block endpoints $k=10,50,100$. Zero denotes nominal coverage. Signed averaging may conceal variation across the individual blocks.}
+\label{fig:coverage}
+\end{figure}
+
+Table~\ref{tab:montecarlo} summarizes the maximum absolute relative bias and the range of empirical coverage across all 30 configurations for each exponent (five sample sizes and six blocks). The complete configuration-level results, including RMSE, estimated standard errors, interval widths and coverage for each method, are supplied in \path{experiment4_block_summary.csv} (120 rows).
+\begin{table}[H]
+\centering
+\caption{Summary of estimation bias and empirical 95\% interval coverage in Experiment~4. Bias and coverage are expressed as percentages. Each row aggregates 30 configurations; the coverage columns report ranges, not confidence intervals.}
+\label{tab:montecarlo}
+\small
+\begin{tabular}{ccccc}
+\toprule
+$\theta$ & Configurations & \shortstack{Max. absolute\\relative bias (\%)} & \shortstack{Delta coverage\\(\%)} & \shortstack{Bootstrap coverage\\(\%)}\\
+\midrule
+0.7 & 30 & 0.247 & 93.6--95.5 & 93.4--95.3 \\
+1 & 30 & 0.567 & 94.0--96.1 & 93.5--95.5 \\
+1.5 & 30 & 0.384 & 94.5--95.3 & 94.2--95.4 \\
+2 & 30 & 0.170 & 94.6--96.0 & 94.0--95.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The six block estimates within each replication are based on the same estimated exponent. The coverage results for the transformed bootstrap intervals are therefore not independent replications across blocks.
+
+\clearpage
+\subsection{Structural discrepancies under model misspecification}
+Experiment~5 (Sections~2.10.5 and 3.5) distinguishes the true CRIF of the generating distribution, $C_q(s,k)$, from the CRIF evaluated at its population power-law projection, $C_{\theta^\star}(s,k)$. Table~\ref{tab:structure} reports the population-level comparisons for all six blocks and three generating distributions, including the correctly specified control. The relative structural discrepancy is defined as
+\[
+100\,\frac{C_{\theta^\star}(s,k)-C_q(s,k)}{C_q(s,k)}.
+\]
+A positive value indicates that the projected model implies greater block dominance than the generating distribution; a negative value indicates the opposite.
+
+\begin{table}[H]
+\centering
+\caption{True and population-projected CRIF values and relative structural discrepancies in Experiment~5. The projection exponent $\theta^\star$ is constant within each generating distribution.}
+\label{tab:structure}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Generating distribution & Block & $\theta^\star$ & $C_q$ & $C_{\theta^\star}$ & \shortstack{Discrepancy\\(\%)}\\
+\midrule
+Power law (control) & [1,10] & 1.5000 & 5.012 & 5.012 & 0.00 \\
+ & [1,50] &  & 21.451 & 21.451 & 0.00 \\
+ & [1,100] &  & 41.444 & 41.444 & 0.00 \\
+ & [5,10] &  & 1.655 & 1.655 & 0.00 \\
+ & [25,50] &  & 1.697 & 1.697 & 0.00 \\
+ & [50,100] &  & 1.702 & 1.702 & 0.00 \\
+\midrule
+Exponential & [1,10] & 0.8274 & 1.165 & 2.886 & 147.79 \\
+ & [1,50] &  & 2.081 & 8.102 & 289.24 \\
+ & [1,100] &  & 3.547 & 13.142 & 270.55 \\
+ & [5,10] &  & 1.089 & 1.341 & 23.12 \\
+ & [25,50] &  & 1.497 & 1.355 & -9.48 \\
+ & [50,100] &  & 2.108 & 1.356 & -35.65 \\
+\midrule
+Broken power law & [1,10] & 1.5713 & 5.012 & 5.233 & 4.41 \\
+ & [1,50] &  & 21.526 & 22.921 & 6.48 \\
+ & [1,100] &  & 42.239 & 44.603 & 5.60 \\
+ & [5,10] &  & 1.655 & 1.689 & 2.10 \\
+ & [25,50] &  & 1.817 & 1.735 & -4.50 \\
+ & [50,100] &  & 2.239 & 1.741 & -22.23 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The discrepancies are population quantities and are not attributable to Monte Carlo variability. They may remain nonzero even when estimation uncertainty decreases with increasing sample size. The accompanying files \path{experiment5_structural_discrepancies.csv} and \path{experiment5_misspecification_summary.csv} contain, respectively, the 18 population comparisons and the 90 simulation configurations with separate results for the true and projected CRIF targets.
+
+\clearpage
+\section{Additional Social Resilience Keyword Visualizations}
+\subsection{Differences between empirical and fitted CRIF}
+For each keyword group in the empirical illustration (Sections~2.11 and 3.6), Figure~\ref{fig:diff} shows the signed difference
+\[
+\Delta C(1,k)=C_{\mathrm{fit}}(1,k)-C_{\mathrm{emp}}(1,k),\qquad k=1,\ldots,9.
+\]
+This representation isolates the separation between the profiles shown in the main manuscript. The differences reflect the two input rank-weight representations, rather than an additional concentration effect introduced by CRIF.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{Figure_CRIF_top9_difference.pdf}
+\caption{Differences between the model-implied CRIF reconstructed from published fitted RIF estimates and the empirical CRIF calculated from observed frequencies, for the first nine author and index keywords. Positive values indicate greater fitted than empirical cumulative dominance.}
+\label{fig:diff}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Sensitivity of selected first-rank CRIF blocks to the numerical precision of the published fitted probabilities. The interval in the final column is obtained by allowing each published probability to vary by $\pm0.0005$ as described in Section~2.11.}
+\label{tab:round}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrr}
+\toprule
+Keyword group & Block & $C_{\rm emp}$ & $C_{\rm fit}$ & $C_{\rm prob}$ & Rounding interval\\
+\midrule
+Author keywords & [1,3] & 1.286 & 1.942 & 1.942 & [1.930, 1.954] \\
+ & [1,5] & 1.442 & 2.913 & 2.913 & [2.883, 2.943] \\
+ & [1,9] & 1.824 & 4.903 & 4.902 & [4.816, 4.992] \\
+\midrule
+Index keywords & [1,3] & 1.263 & 2.347 & 2.347 & [2.344, 2.350] \\
+ & [1,5] & 1.439 & 3.725 & 3.725 & [3.716, 3.733] \\
+ & [1,9] & 1.748 & 6.559 & 6.559 & [6.531, 6.588] \\
+\bottomrule
+\end{tabular}
+\end{table}
+Here $C_{\rm prob}$ is evaluated directly from the published fitted probabilities, whereas $C_{\rm fit}$ uses the published fitted RIF estimates. The intervals are conservative rounding-sensitivity bounds, not statistical confidence intervals. The unrounded estimates are unavailable; no additional precision is claimed.
+
+\clearpage
+\begin{landscape}
+\thispagestyle{empty}
+\subsection{Bipartite representation of selected rank blocks}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth,height=0.70\textheight,keepaspectratio]{Figure_CRIF_top9_bipartite.pdf}
+\caption{Bipartite incidence diagram of fitted CRIF for selected reference ranks $s\in\{1,3,5\}$ and endpoints $k\in\{5,7,9\}$. Each reference keyword on the left is connected to its corresponding ordered rank block $[s,k]$ on the right. Edge width represents fitted CRIF; author and index keyword groups are shown separately.}
+\label{fig:bipartite}
+\end{figure}
+This visualization is a reference-rank-to-block incidence diagram. It does not depict keyword co-occurrence, semantic association, or statistical dependence. The full upper-triangular CRIF matrices in the main manuscript remain the more complete representations of the rank-block structure.
+\vfill\noindent\makebox[\linewidth][c]{\small S\thepage}\par
+\end{landscape}
+
+\clearpage
+\section{Additional US Baby Name Results}
+Figure~\ref{fig:names} complements the equal-length block comparison in Section~3.7 by displaying empirical CRIF for the four common 100-position blocks in the female and male rank distributions from the 2017 US baby name data. Keeping block length fixed allows the comparison of reference-rank dominance without varying the size of the uniform benchmark.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{Figure_CRIF_babynames_equal_blocks.pdf}
+\caption{Empirical CRIF for common contiguous blocks of 100 ranks in the female and male US baby name distributions.}
+\label{fig:names}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Complementary equal-length block diagnostics for the 2017 US baby name data. Block mass is the percentage of the total published frequency for the respective sex; endpoint RIF is the ratio $f_s/f_k$. The final 100 ranks are group-specific.}
+\label{tab:names}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Group & Block & CRIF & Mass (\%) & Endpoint RIF & \shortstack{Distinct\\frequencies}\\
+\midrule
+Female & [1,100] & 3.426 & 33.659 & 6.718 & 99 \\
+ & [101,200] & 1.392 & 12.084 & 1.887 & 100 \\
+ & [901,1000] & 1.067 & 1.610 & 1.144 & 34 \\
+ & [4901,5000] & 1.036 & 0.158 & 1.037 & 2 \\
+ & [18210,18309] & 1.000 & 0.029 & 1.000 & 1 \\
+\midrule
+Male & [1,100] & 2.412 & 42.328 & 4.793 & 99 \\
+ & [101,200] & 1.400 & 14.820 & 1.950 & 95 \\
+ & [901,1000] & 1.083 & 1.188 & 1.174 & 34 \\
+ & [4901,5000] & 1.000 & 0.104 & 1.000 & 1 \\
+ & [14061,14160] & 1.000 & 0.027 & 1.000 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+For a block of 100 ranks, the conditional probability share of its reference category, expressed as a percentage, is numerically equal to CRIF. The final blocks contain only equal frequencies, giving CRIF and endpoint RIF equal to one. These results concern the published name-frequency categories, not unobserved or suppressed categories.
+
+\clearpage
+\section{Computational Reproducibility}
+The numerical experiments and empirical applications are organized as seven R Markdown analyses. The repository address specified in the revised manuscript is
+\begin{center}
+\url{https://github.com/hllinas/CRIF-Index}.
+\end{center}
+The following manifest identifies the analyses by their notebook filenames.
+\begin{enumerate}
+\item \path{01_powerlaw_asymptotics.Rmd}: exact first-rank profiles and asymptotic approximations.
+\item \path{02_multiscale_limit.Rmd}: proportional-rank convergence.
+\item \path{03_reconstruction.Rmd}: exact reconstruction and perturbation analysis.
+\item \path{04_sampling_uncertainty.Rmd}: Monte Carlo sampling uncertainty.
+\item \path{05_robustness.Rmd}: model misspecification and population projection.
+\item \path{06_CRIF_Scopus_case_study_BOTH.Rmd}: social resilience keywords from the published Table 3 of the earlier RIF study.
+\item \path{07_CRIF_babynames_case_study.Rmd}: 2017 US baby name frequencies from the \texttt{babynames} R package (version 1.0.1).
+\end{enumerate}
+
+\subsection*{Machine-readable tables accompanying this supplement}
+The source package contains the following CSV files, retaining the precision of the supplied numerical outputs. The PDF reports selected summaries to facilitate reading.
+\begin{itemize}\raggedright
+\item \path{experiment4_block_summary.csv} (120 rows): configuration-level results for Experiment~4 (Table~\ref{tab:montecarlo}).
+\item \path{experiment5_structural_discrepancies.csv} (18 rows): population projection diagnostics (Table~\ref{tab:structure}).
+\item \path{experiment5_misspecification_summary.csv} (90 rows): simulation summaries for true and projected CRIF.
+\item \path{CRIF_top9_rounding_sensitivity.csv} (6 rows): fitted-RIF, fitted-probability, and rounding-sensitivity results (Table~\ref{tab:round}).
+\item \path{CRIF_babynames_equal_blocks.csv} (8 rows) and \path{CRIF_babynames_tail_blocks.csv} (2 rows): equal-length block diagnostics (Table~\ref{tab:names}).
+\end{itemize}
+The original Scopus database is not required to reproduce the CRIF calculations, which use previously published aggregated keyword values. The baby name application uses the published 2017 frequency data. The complete R-based computational workflow and the seven notebook reports are distinct from this supplementary document.
+\end{document}

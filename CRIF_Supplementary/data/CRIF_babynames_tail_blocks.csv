@@ -1,0 +1,3 @@
+sex,group,block_type,s,k,block_length,block,reference_name,reference_frequency,endpoint_frequency,block_frequency,crif,conditional_share_pct,block_mass_pct,endpoint_rif,distinct_frequencies,harmonic_mean_rif
+F,Female,Final 100 ranks,18210,18309,100,"[18210,18309]",Yessy,5,5,500,1,1,0.02920883204979989,1,1,1
+M,Male,Final 100 ranks,14061,14160,100,"[14061,14160]",Xabian,5,5,500,1,1,0.02725553151011998,1,1,1
