@@ -39,6 +39,8 @@ The CRIF computed from raw counts and that computed from fitted RIFs are
 `1/rif_published`; the scale cancels from CRIF. Published RIFs are rounded,
 so modeled CRIF values are approximate.
 
+
+
 ```{r data}
 dat <- read_csv("crif_keyword_data.csv", show_col_types=FALSE) %>%
   arrange(group, rank)
@@ -90,23 +92,135 @@ matrix_long <- bind_rows(lapply(parts, function(z) {
 write_csv(matrix_long,"../outputs/CRIF_top9_matrix_long.csv")
 ```
 
+
+## Direct comparison of empirical and published fitted RIFs
+
+```{r rif-comparison}
+
+stopifnot("probability_published" %in% names(dat))
+stopifnot(all(dat$probability_published > 0))
+
+rif_comparison <- dat %>%
+  group_by(group) %>%
+  arrange(rank, .by_group = TRUE) %>%
+  mutate(
+    rif_empirical = first(frequency) / frequency,
+    rif_from_probability =
+      first(probability_published) / probability_published,
+    rif_difference = rif_published - rif_empirical,
+    rif_ratio = rif_published / rif_empirical
+  ) %>%
+  ungroup()
+
+write_csv(
+  rif_comparison,
+  "../outputs/CRIF_top9_RIF_comparison.csv"
+)
+
+knitr::kable(
+  rif_comparison %>%
+    select(group, rank, keyword, frequency,
+           rif_empirical, rif_published, rif_ratio),
+  digits = 3
+)
+
+```
+
+## Conditional probability shares and rounding sensitivity
+
+```{r rounding-sensitivity}
+
+rounding_error <- 0.0005
+
+rounding_summary <- bind_rows(
+  lapply(split(dat, dat$group), function(z) {
+
+    f <- z$frequency
+    q <- 1 / z$rif_published
+    p <- z$probability_published
+
+    bind_rows(lapply(c(3, 5, 9), function(k) {
+
+      lower <- k * (p[1] - rounding_error) /
+        ((p[1] - rounding_error) +
+           sum(p[2:k] + rounding_error))
+
+      upper <- k * (p[1] + rounding_error) /
+        ((p[1] + rounding_error) +
+           sum(p[2:k] - rounding_error))
+
+      tibble(
+        group = z$group[1],
+        s = 1,
+        k = k,
+        crif_empirical = crif(f, 1, k),
+        crif_fitted_rif = crif(q, 1, k),
+        crif_fitted_probability = crif(p, 1, k),
+        empirical_share = f[1] / sum(f[1:k]),
+        fitted_share = q[1] / sum(q[1:k]),
+        rounding_lower = lower,
+        rounding_upper = upper,
+        fitted_minus_empirical =
+          crif(q, 1, k) - crif(f, 1, k)
+      )
+
+    }))
+  })
+)
+
+write_csv(
+  rounding_summary,
+  "../outputs/CRIF_top9_rounding_sensitivity.csv"
+)
+
+knitr::kable(rounding_summary, digits = 6)
+
+```
+
+The rounding bounds are deterministic sensitivity
+bounds under rounding of the published probabilities
+to three decimal places. They are not statistical
+confidence intervals.
+
+
+
 ## Figure 1: First-rank profiles, both definitions
 
 ```{r figure-profiles, fig.width=9, fig.height=5}
 profile_plot <- profiles %>%
- select(group,rank,crif_empirical,crif_model_rif) %>%
- pivot_longer(starts_with("crif_"), names_to="method", values_to="CRIF") %>%
- mutate(method=recode(method, crif_empirical="CRIF from observed frequencies",
-                      crif_model_rif="CRIF from published fitted RIF")) %>%
- ggplot(aes(rank, CRIF, color=method, linetype=method)) +
- geom_line(linewidth=.85) + geom_point(size=1.7) +
- facet_wrap(~group, scales="free_y") +
- scale_color_manual(values=c("CRIF from observed frequencies"="#2563EB",
-                             "CRIF from published fitted RIF"="#0F172A")) +
- scale_x_continuous(breaks=1:9) +
- labs(x="Block endpoint k", y="CRIF C(1,k)", color=NULL, linetype=NULL) +
- theme(legend.position="bottom")
-save_fig(profile_plot,"Figure_CRIF_top9_profiles",9,5)
+  select(group, rank, crif_empirical, crif_model_rif) %>%
+  pivot_longer(
+    starts_with("crif_"),
+    names_to = "method",
+    values_to = "CRIF"
+  ) %>%
+  mutate(
+    method = recode(
+      method,
+      crif_empirical = "CRIF from observed frequencies",
+      crif_model_rif = "CRIF from published fitted RIFs"
+    )
+  ) %>%
+  ggplot(aes(rank, CRIF, color = method, linetype = method)) +
+  geom_line(linewidth = 0.85) +
+  geom_point(size = 1.7) +
+  facet_wrap(~group, scales = "free_y") +
+  scale_color_manual(
+    values = c(
+      "CRIF from observed frequencies" = "#2563EB",
+      "CRIF from published fitted RIFs" = "#0F172A"
+    )
+  ) +
+  scale_x_continuous(breaks = 1:9) +
+  labs(
+    x = "Block endpoint k",
+    y = "CRIF C(1,k)",
+    color = NULL,
+    linetype = NULL
+  ) +
+  theme(legend.position = "bottom")
+
+save_fig(profile_plot, "Figure_CRIF_top9_profiles", 9, 5)
 profile_plot
 ```
 

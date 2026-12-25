@@ -1,0 +1,396 @@
+---
+title: "CRIF empirical application: US baby names (2017)"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+required_packages <- c("babynames", "dplyr", "ggplot2", "tidyr", "readr")
+for (pkg in required_packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    stop("Install the required package: ", pkg)
+  }
+}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(readr)
+
+# Knit from the empirical/ directory of the repository.
+dir.create("../figures", recursive = TRUE, showWarnings = FALSE)
+dir.create("../outputs", recursive = TRUE, showWarnings = FALSE)
+theme_set(theme_minimal(base_size = 12))
+group_colors <- c("Female" = "#2563EB", "Male" = "#0F172A")
+save_fig <- function(p, stem, width = 8, height = 5) {
+  ggsave(file.path("../figures", paste0(stem, ".pdf")), p,
+         width = width, height = height, units = "in", device = "pdf")
+  ggsave(file.path("../figures", paste0(stem, ".png")), p,
+         width = width, height = height, units = "in", dpi = 600)
+}
+```
+
+# Data source and scope
+
+This independent empirical illustration uses the national US baby name
+counts for 2017 contained in the R package `babynames` (version 1.0.1).
+The original source is the US Social Security Administration (SSA).
+
+- Official source: <https://www.ssa.gov/oact/babynames/limits.html>
+- Data conventions: <https://www.ssa.gov/oact/babynames/background.html>
+- R package: <https://CRAN.R-project.org/package=babynames>
+- Package DOI: <https://doi.org/10.32614/CRAN.package.babynames>
+
+The two sex-specific groups are analyzed separately. Each recorded name
+within a group defines a category. All name-sex entries available for 2017
+in this package are retained. Counts below the publication threshold are
+not observed in the supplied data; these are not treated as zero
+frequencies. In particular, the denominators below are the sums of the
+published counts, not the total numbers of US births.
+
+The data are sorted by decreasing frequency and, for ties, by name
+using a deterministic radix ordering. Tied frequencies keep consecutive
+ranks. This convention affects the identities of named categories at
+tied boundaries, but not their rank-based frequency weights.
+
+```{r data}
+year_selected <- 2017L
+package_version <- as.character(utils::packageVersion("babynames"))
+cat("babynames version:", package_version, "\n")
+if (package_version != "1.0.1") {
+  cat("Note: the manuscript uses package version 1.0.1.\n")
+}
+
+dat <- babynames::babynames %>%
+  filter(year == year_selected) %>%
+  transmute(
+    sex = as.character(sex),
+    name = as.character(name),
+    frequency = as.double(n)
+  )
+stopifnot(nrow(dat) > 0, setequal(unique(dat$sex), c("F", "M")),
+          all(is.finite(dat$frequency)), all(dat$frequency >= 5),
+          !anyNA(dat$name), !anyDuplicated(dat[c("sex", "name")]))
+
+dat <- dat[order(dat$sex, -dat$frequency, dat$name, method = "radix"), ] %>%
+  group_by(sex) %>%
+  mutate(
+    rank = row_number(),
+    group = if_else(sex == "F", "Female", "Male"),
+    total_frequency = sum(frequency),
+    probability = frequency / total_frequency,
+    cumulative_frequency = cumsum(frequency),
+    cumulative_mass = cumulative_frequency / total_frequency,
+    conditional_share = first(frequency) / cumulative_frequency,
+    crif = rank * conditional_share,
+    rif = first(frequency) / frequency
+  ) %>%
+  ungroup()
+
+# Full processed dataset and exact first-rank profile on the published support.
+write_csv(
+  dat %>% select(sex, group, rank, name, frequency, probability),
+  "../outputs/CRIF_babynames_ranked_data.csv"
+)
+
+summary_data <- dat %>%
+  group_by(sex, group) %>%
+  summarise(
+    number_of_ranks = n(),
+    total_frequency = sum(frequency),
+    minimum_frequency = min(frequency),
+    maximum_frequency = max(frequency),
+    most_frequent_name = first(name),
+    distinct_frequencies = n_distinct(frequency),
+    tied_categories = sum(duplicated(frequency) |
+                            duplicated(frequency, fromLast = TRUE)),
+    tied_categories_pct = 100 * tied_categories / number_of_ranks,
+    first_rank_probability = first(probability),
+    full_support_crif = last(crif),
+    .groups = "drop"
+  )
+
+# Verify that the selected extract matches the manuscript's reference data.
+stopifnot(identical(as.character(summary_data$sex), c("F", "M")),
+          all(summary_data$number_of_ranks == c(18309, 14160)),
+          all(summary_data$total_frequency == c(1711811, 1834490)),
+          all(summary_data$maximum_frequency == c(19738, 18728)),
+          all(summary_data$minimum_frequency == 5),
+          all(summary_data$distinct_frequencies == c(962, 906)),
+          all(summary_data$most_frequent_name == c("Emma", "Liam")))
+
+write_csv(summary_data, "../outputs/CRIF_babynames_summary.csv")
+knitr::kable(summary_data, digits = 6)
+```
+
+# Empirical CRIF and block comparisons
+
+No power-law model is fitted. Within each group, let the positive
+frequencies in decreasing order be $f_1,\ldots,f_n$. For all valid
+rank blocks,
+
+$$
+C(s,k)=\frac{(k-s+1)f_s}{\sum_{r=s}^{k}f_r},
+\qquad
+Q(s,k)=\frac{f_s}{\sum_{r=s}^{k}f_r}.
+$$
+
+Here $Q(s,k)=C(s,k)/(k-s+1)$ is the conditional probability share of
+the reference rank. The probability mass of the block relative to the
+entire published group is
+
+$$
+P(s,k)=\frac{\sum_{r=s}^k f_r}{\sum_{r=1}^n f_r}.
+$$
+
+This is distinct from both CRIF and the reference rank's conditional
+share. The full first-rank profile is evaluated efficiently using
+cumulative sums, and selected general blocks are evaluated directly.
+
+```{r profiles}
+profiles <- dat %>%
+  transmute(
+    sex, group, rank, name, frequency, probability,
+    rif, crif, conditional_share,
+    conditional_share_pct = 100 * conditional_share,
+    cumulative_mass,
+    cumulative_mass_pct = 100 * cumulative_mass
+  )
+
+write_csv(profiles, "../outputs/CRIF_babynames_profiles.csv")
+
+# Common endpoints permit like-for-like comparison across groups.
+first_rank_endpoints <- c(10L, 100L, 1000L, 5000L)
+stopifnot(all(summary_data$number_of_ranks >= max(first_rank_endpoints)))
+
+first_rank_blocks <- profiles %>%
+  filter(rank %in% first_rank_endpoints) %>%
+  transmute(
+    sex, group, s = 1L, k = rank,
+    block = paste0("[1,", rank, "]"),
+    crif, conditional_share_pct, cumulative_mass_pct
+  )
+
+write_csv(first_rank_blocks,
+          "../outputs/CRIF_babynames_first_rank_blocks.csv")
+knitr::kable(first_rank_blocks, digits = 4)
+```
+
+## Equal-length blocks at different reference ranks
+
+Four common blocks each contain exactly 100 positions. This holds
+the uniform reference fixed at $1/100$ while changing the location in
+the ranked distribution. The final 100 positions of each group are
+also examined separately as a tail/tie illustration; their absolute
+rank positions differ across groups.
+
+```{r equal-length-blocks}
+fixed_blocks <- tibble(
+  s = c(1L, 101L, 901L, 4901L),
+  k = c(100L, 200L, 1000L, 5000L)
+)
+stopifnot(all(fixed_blocks$k - fixed_blocks$s + 1 == 100L))
+
+block_statistics <- function(z, s, k, block_type) {
+  stopifnot(1 <= s, s <= k, k <= nrow(z))
+  f <- z$frequency[s:k]
+  m <- length(f)
+  block_sum <- sum(f)
+  tibble(
+    sex = z$sex[1],
+    group = z$group[1],
+    block_type = block_type,
+    s = s, k = k, block_length = m,
+    block = paste0("[", s, ",", k, "]"),
+    reference_name = z$name[s],
+    reference_frequency = f[1],
+    endpoint_frequency = tail(f, 1L),
+    block_frequency = block_sum,
+    crif = m * f[1] / block_sum,
+    conditional_share_pct = 100 * f[1] / block_sum,
+    block_mass_pct = 100 * block_sum / sum(z$frequency),
+    endpoint_rif = f[1] / tail(f, 1L),
+    distinct_frequencies = length(unique(f)),
+    harmonic_mean_rif = m / sum(1 / (f[1] / f))
+  )
+}
+
+by_sex <- split(dat, dat$sex)
+equal_blocks <- bind_rows(lapply(by_sex, function(z) {
+  z <- z[order(z$rank), ]
+  bind_rows(lapply(seq_len(nrow(fixed_blocks)), function(i) {
+    block_statistics(z, fixed_blocks$s[i], fixed_blocks$k[i],
+                     "Common ranks")
+  }))
+}))
+
+tail_blocks <- bind_rows(lapply(by_sex, function(z) {
+  z <- z[order(z$rank), ]
+  block_statistics(z, nrow(z) - 99L, nrow(z), "Final 100 ranks")
+}))
+
+write_csv(equal_blocks, "../outputs/CRIF_babynames_equal_blocks.csv")
+write_csv(tail_blocks, "../outputs/CRIF_babynames_tail_blocks.csv")
+
+knitr::kable(
+  equal_blocks %>%
+    select(group, block, reference_name, reference_frequency,
+           endpoint_frequency, crif, conditional_share_pct,
+           block_mass_pct),
+  digits = 4
+)
+knitr::kable(
+  tail_blocks %>%
+    select(group, block, reference_frequency, endpoint_frequency,
+           distinct_frequencies, crif, conditional_share_pct),
+  digits = 4
+)
+```
+
+# Numerical diagnostics
+
+```{r diagnostics}
+tol <- 1e-10
+all_selected <- bind_rows(equal_blocks, tail_blocks)
+
+diagnostics <- bind_rows(lapply(by_sex, function(z) {
+  z <- z[order(z$rank), ]
+  f <- z$frequency
+  c <- z$crif
+  k <- z$rank
+  a <- all_selected[all_selected$sex == z$sex[1], ]
+  # Independent direct harmonic-mean check for the entire profile.
+  h <- k / cumsum(f / f[1])
+  tibble(
+    group = z$group[1],
+    ranks = nrow(z),
+    sorted_frequency_violations = sum(diff(f) > 0),
+    probability_sum_error = abs(sum(z$probability) - 1),
+    crif_initial_error = abs(c[1] - 1),
+    crif_monotonicity_violations = sum(diff(c) < -tol),
+    crif_lower_bound_violations = sum(c < 1 - tol),
+    crif_rif_bound_violations = sum(c > z$rif + tol),
+    crif_strict_length_bound_violations = sum(c[k > 1] >= k[k > 1]),
+    first_rank_harmonic_mean_max_error = max(abs(c - h)),
+    full_support_identity_error =
+      abs(tail(c, 1) - nrow(z) * z$probability[1]),
+    selected_block_harmonic_mean_max_error =
+      max(abs(a$crif - a$harmonic_mean_rif)),
+    selected_block_share_max_error =
+      max(abs(a$crif - a$block_length * a$conditional_share_pct / 100)),
+    selected_block_bound_violations =
+      sum(a$crif < 1 - tol | a$crif > a$endpoint_rif + tol |
+            a$crif >= a$block_length)
+  )
+}))
+
+stopifnot(all(diagnostics$sorted_frequency_violations == 0),
+          all(diagnostics$crif_monotonicity_violations == 0),
+          all(diagnostics$crif_lower_bound_violations == 0),
+          all(diagnostics$crif_rif_bound_violations == 0),
+          all(diagnostics$crif_strict_length_bound_violations == 0),
+          all(diagnostics$selected_block_bound_violations == 0),
+          all(diagnostics$probability_sum_error < tol),
+          all(diagnostics$crif_initial_error < tol),
+          all(diagnostics$first_rank_harmonic_mean_max_error < tol),
+          all(diagnostics$full_support_identity_error < tol),
+          all(diagnostics$selected_block_harmonic_mean_max_error < tol),
+          all(diagnostics$selected_block_share_max_error < tol))
+
+write_csv(diagnostics, "../outputs/CRIF_babynames_diagnostics.csv")
+knitr::kable(diagnostics, digits = 12)
+```
+
+# Publication figures
+
+## Figure 1: Observed rank-frequency distributions
+
+```{r rank-frequency, fig.width=8, fig.height=5}
+p_freq <- ggplot(
+  profiles, aes(rank, frequency, color = group, linetype = group)
+) +
+  geom_line(linewidth = 0.8) +
+  scale_color_manual(values = group_colors) +
+  scale_linetype_manual(values = c("Female" = "solid", "Male" = "dashed")) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_log10(labels = scales::label_comma()) +
+  labs(x = "Rank", y = "Observed frequency", color = NULL, linetype = NULL) +
+  theme(legend.position = "bottom")
+
+save_fig(p_freq, "Figure_CRIF_babynames_rank_frequency", 8, 5)
+p_freq
+```
+
+## Figure 2: Complete first-rank CRIF and conditional-share profiles
+
+```{r crif-profiles, fig.width=10, fig.height=5}
+profile_long <- profiles %>%
+  select(group, rank, crif, conditional_share_pct) %>%
+  pivot_longer(c(crif, conditional_share_pct),
+               names_to = "metric", values_to = "value") %>%
+  mutate(metric = factor(
+    metric, levels = c("crif", "conditional_share_pct"),
+    labels = c("CRIF C(1,k)", "Conditional share Q(1,k) (%)")
+  ))
+
+p_profiles <- ggplot(
+  profile_long, aes(rank, value, color = group, linetype = group)
+) +
+  geom_line(linewidth = 0.8) +
+  facet_wrap(~metric, scales = "free_y", nrow = 1) +
+  scale_color_manual(values = group_colors) +
+  scale_linetype_manual(values = c("Female" = "solid", "Male" = "dashed")) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_log10(labels = scales::label_number()) +
+  labs(x = "Block endpoint k", y = NULL, color = NULL, linetype = NULL) +
+  theme(legend.position = "bottom")
+
+save_fig(p_profiles, "Figure_CRIF_babynames_profiles", 10, 5)
+p_profiles
+```
+
+## Figure 3: Equal-length blocks
+
+```{r equal-block-figure, fig.width=8, fig.height=5}
+block_levels <- paste0("[", fixed_blocks$s, ",", fixed_blocks$k, "]")
+equal_plot_data <- equal_blocks %>%
+  mutate(block = factor(block, levels = block_levels))
+
+p_blocks <- ggplot(
+  equal_plot_data, aes(block, crif, color = group, shape = group)
+) +
+  geom_hline(yintercept = 1, linetype = "dotted", color = "grey50") +
+  geom_point(position = position_dodge(width = 0.35), size = 3) +
+  scale_color_manual(values = group_colors) +
+  scale_shape_manual(values = c("Female" = 16, "Male" = 17)) +
+  labs(x = "Rank block (100 positions)",
+       y = "CRIF C(s,k)", color = NULL, shape = NULL) +
+  theme(legend.position = "bottom")
+
+save_fig(p_blocks, "Figure_CRIF_babynames_equal_blocks", 8, 5)
+p_blocks
+```
+
+# Interpretation and reproducibility
+
+The empirical comparison describes dominance within the published
+ranked support. It does not imply a power-law fit, statistical
+significance, a comparison of individual names across sex groups,
+or conclusions about unreported low-frequency names. A full-support
+CRIF value is influenced by both the support size and the first-rank
+probability; comparisons between different support sizes should
+therefore be interpreted alongside their corresponding conditional
+shares. Common-endpoint and equal-length comparisons hold the
+block lengths fixed across groups.
+
+Full rank profiles and selected blocks are retained instead of
+constructing quadratic-size triangular matrices for these large
+supports. The figures and all seven CSV outputs are written into
+the repository-level figures and outputs directories.
+
+```{r software}
+citation("babynames")
+sessionInfo()
+```
