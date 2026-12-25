@@ -223,3 +223,324 @@ save_plot(
 
 ```
 
+
+
+# Experiment 3 (continued): Sensitivity of reconstruction to CRIF perturbations
+
+The exact-reconstruction experiment above is unchanged. This additional
+simulation examines the absolute-error bounds of Proposition 3 for
+perturbed first-rank CRIF profiles. The five original probability
+profiles and their support size (200 ranks) are retained.
+
+For each profile and each nominal perturbation radius
+$h\in\{10^{-8},10^{-7},10^{-6},10^{-5},10^{-4},10^{-3},10^{-2}\}$,
+500 independent perturbations are generated. The initial CRIF value is
+kept at one. The remaining components receive independent uniform
+additive perturbations on $[-h,h]$. The actual perturbation norm
+$\varepsilon=\max_k|\widetilde c_k-c_k|$ is recorded for every
+realization, as is $a=\min_k\widetilde c_k$.
+
+The direct inverse $\widetilde S_k=(k/n)\widetilde c_n/\widetilde c_k$
+and $\widetilde p_k=\widetilde S_k-\widetilde S_{k-1}$, with
+$\widetilde S_0=0$, is used without truncation, reordering, or projection.
+This permits the assessment of numerical error separately from the
+preservation of strictly positive, nonincreasing ranked probabilities.
+
+```{r stability-functions}
+recover_p_direct <- function(C) {
+  n <- length(C)
+  stopifnot(n >= 2L, all(is.finite(C)), C[1] == 1, all(C > 0))
+  S <- (seq_len(n) / n) * (C[n] / C)
+  diff(c(0, S))
+}
+
+perturbation_radii <- 10^(-8:-2)
+n_perturbations <- 500L
+stability_seed <- 20261223L
+set.seed(stability_seed)
+
+# Small absolute tolerance used only for floating-point validation.
+# Positivity and ordering below are assessed on the unmodified inverse.
+validation_tol <- 100 * n * .Machine$double.eps
+
+evaluate_perturbation <- function(p, C, h) {
+  n <- length(p)
+  delta <- c(0, runif(n - 1L, min = -h, max = h))
+  C_tilde <- C + delta
+  C_tilde[1] <- 1
+  epsilon <- max(abs(C_tilde - C))
+  a <- min(C_tilde)
+
+  p_tilde <- recover_p_direct(C_tilde)
+  E_max <- max(abs(p_tilde - p))
+  E_L1 <- sum(abs(p_tilde - p))
+
+  bound_max <- 4 * epsilon / a
+  bound_L1 <- 3 * (n - 1L) * epsilon / a
+
+  positive <- all(p_tilde > 0)
+  nonincreasing <- all(diff(p_tilde) <= 0)
+
+  c(
+    epsilon = epsilon,
+    a = a,
+    max_abs_error = E_max,
+    l1_error = E_L1,
+    bound_max = bound_max,
+    bound_l1 = bound_L1,
+    ratio_max = E_max / bound_max,
+    ratio_l1 = E_L1 / bound_L1,
+    positive = as.numeric(positive),
+    nonincreasing = as.numeric(nonincreasing),
+    valid = as.numeric(positive && nonincreasing),
+    min_probability = min(p_tilde),
+    normalization_error = abs(sum(p_tilde) - 1)
+  )
+}
+```
+
+```{r stability-simulation}
+# The original profiles and baseline calculations remain unchanged.
+stability_results <- lapply(names(profiles), function(nm) {
+  p <- sort(profiles[[nm]], decreasing = TRUE)
+  C <- crif_profile(p)
+  C[1] <- 1
+
+  lapply(perturbation_radii, function(h) {
+    mat <- t(replicate(
+      n_perturbations,
+      evaluate_perturbation(p, C, h)
+    ))
+
+    data.frame(
+      distribution = nm,
+      h = h,
+      replication = seq_len(n_perturbations),
+      mat,
+      row.names = NULL
+    )
+  }) |> bind_rows()
+}) |> bind_rows()
+
+# Validate the assumptions and both theoretical bounds for all trials.
+stopifnot(
+  nrow(stability_results) ==
+    length(profiles) * length(perturbation_radii) * n_perturbations,
+  all(is.finite(as.matrix(
+    stability_results[, setdiff(names(stability_results), "distribution")]
+  ))),
+  all(stability_results$a > 0),
+  all(stability_results$epsilon > 0),
+  all(stability_results$epsilon <= stability_results$h + validation_tol),
+  all(stability_results$normalization_error <= validation_tol),
+  all(stability_results$max_abs_error <=
+        stability_results$bound_max + validation_tol),
+  all(stability_results$l1_error <=
+        stability_results$bound_l1 + validation_tol)
+)
+
+write.csv(
+  stability_results,
+  "../outputs/experiment3_stability_full.csv",
+  row.names = FALSE
+)
+
+stability_summary <- stability_results |>
+  group_by(distribution, h) |>
+  summarise(
+    replications = n(),
+    median_epsilon = median(epsilon),
+    max_epsilon = max(epsilon),
+    min_a = min(a),
+    mean_max_error = mean(max_abs_error),
+    median_max_error = median(max_abs_error),
+    max_max_error = max(max_abs_error),
+    mean_l1_error = mean(l1_error),
+    median_l1_error = median(l1_error),
+    max_l1_error = max(l1_error),
+    max_ratio_max = max(ratio_max),
+    max_ratio_l1 = max(ratio_l1),
+    max_normalization_error = max(normalization_error),
+    nonpositive_pct = 100 * mean(positive == 0),
+    nonincreasing_violation_pct = 100 * mean(nonincreasing == 0),
+    invalid_pct = 100 * mean(valid == 0),
+    .groups = "drop"
+  )
+
+write.csv(
+  stability_summary,
+  "../outputs/experiment3_stability_summary.csv",
+  row.names = FALSE
+)
+
+knitr::kable(
+  stability_summary |>
+    select(distribution, h, median_max_error, median_l1_error,
+           max_ratio_max, max_ratio_l1, invalid_pct),
+  digits = 10,
+  caption = "Reconstruction errors, ratios to theoretical bounds, and percentage of invalid ranked probability vectors."
+)
+```
+
+```{r stability-diagnostics}
+stability_diagnostics <- stability_results |>
+  summarise(
+    trials = n(),
+    max_ratio_max = max(ratio_max),
+    max_ratio_l1 = max(ratio_l1),
+    max_normalization_error = max(normalization_error),
+    bound_max_violations = sum(max_abs_error > bound_max + validation_tol),
+    bound_l1_violations = sum(l1_error > bound_l1 + validation_tol)
+  )
+
+write.csv(
+  stability_diagnostics,
+  "../outputs/experiment3_stability_diagnostics.csv",
+  row.names = FALSE
+)
+
+knitr::kable(
+  stability_diagnostics,
+  digits = 12,
+  caption = "Validation of the inverse and perturbation bounds."
+)
+```
+
+## Observed reconstruction errors versus theoretical upper bounds
+
+The solid lines represent median reconstruction errors across the 500
+realizations. Because $\varepsilon\leq h$ and $a\geq 1-h$, the
+black dashed lines correspond to the uniform theoretical bounds
+$4h/(1-h)$ and $3(n-1)h/(1-h)$, respectively. Individual realizations
+are checked against the tighter bounds using their actual
+$\varepsilon$ and $a$ in the preceding computations.
+
+```{r stability-error-figure, fig.width=9.5, fig.height=5.4}
+distribution_names <- c(
+  PowerLaw = "Power law",
+  Exponential = "Exponential",
+  LognormalShape = "Lognormal-shaped",
+  BrokenPowerLaw = "Broken power law",
+  Mixture = "Power-law mixture"
+)
+
+distribution_colors <- c(
+  "Power law" = "#101A78",
+  "Exponential" = "#3977A8",
+  "Lognormal-shaped" = "#B75B3D",
+  "Broken power law" = "#218477",
+  "Power-law mixture" = "#8153A5"
+)
+
+metric_levels <- c("Maximum absolute error", "Total absolute error")
+
+error_plot_data <- stability_summary |>
+  select(distribution, h, median_max_error, median_l1_error) |>
+  pivot_longer(
+    c(median_max_error, median_l1_error),
+    names_to = "metric",
+    values_to = "error"
+  ) |>
+  mutate(
+    metric = factor(
+      metric,
+      levels = c("median_max_error", "median_l1_error"),
+      labels = metric_levels
+    ),
+    distribution = factor(
+      unname(distribution_names[distribution]),
+      levels = unname(distribution_names)
+    )
+  )
+
+bound_plot_data <- data.frame(
+  h = perturbation_radii,
+  median_max_error = 4 * perturbation_radii / (1 - perturbation_radii),
+  median_l1_error = 3 * (n - 1) * perturbation_radii /
+    (1 - perturbation_radii)
+) |>
+  pivot_longer(
+    c(median_max_error, median_l1_error),
+    names_to = "metric",
+    values_to = "upper_bound"
+  ) |>
+  mutate(metric = factor(
+    metric,
+    levels = c("median_max_error", "median_l1_error"),
+    labels = metric_levels
+  ))
+
+p_stability <- ggplot(
+  error_plot_data,
+  aes(x = h, y = error, color = distribution)
+) +
+  geom_line(linewidth = 0.85) +
+  geom_point(size = 1.7) +
+  geom_line(
+    data = bound_plot_data,
+    aes(x = h, y = upper_bound),
+    inherit.aes = FALSE,
+    color = "black", linetype = "dashed", linewidth = 0.8
+  ) +
+  facet_wrap(~metric, scales = "free_y") +
+  scale_color_manual(values = distribution_colors) +
+  scale_x_log10(
+    breaks = perturbation_radii[c(1, 3, 5, 7)],
+    labels = scales::label_math(10^.x, format = log10)
+  ) +
+  scale_y_log10(labels = scales::label_math(10^.x, format = log10)) +
+  labs(
+    x = "Nominal perturbation radius (h)",
+    y = "Absolute reconstruction error",
+    color = NULL,
+    caption = "Solid lines: median errors. Black dashed lines: uniform theoretical upper bounds."
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom", plot.caption = element_text(hjust = 0))
+
+p_stability
+save_plot(p_stability, "Figure_CRIF_reconstruction_stability",
+          width = 9.5, height = 5.4)
+```
+
+## Preservation of ranked-distribution constraints
+
+An inverse is classified as invalid if at least one recovered component
+is nonpositive or if the recovered probabilities are not nonincreasing.
+No correction of invalid inverse vectors is performed.
+
+```{r stability-validity-figure, fig.width=8, fig.height=5.2}
+validity_plot_data <- stability_summary |>
+  mutate(distribution = factor(
+    unname(distribution_names[distribution]),
+    levels = unname(distribution_names)
+  ))
+
+p_validity <- ggplot(
+  validity_plot_data,
+  aes(x = h, y = invalid_pct, color = distribution)
+) +
+  geom_line(linewidth = 0.85) +
+  geom_point(size = 1.8) +
+  scale_color_manual(values = distribution_colors) +
+  scale_x_log10(
+    breaks = perturbation_radii[c(1, 3, 5, 7)],
+    labels = scales::label_math(10^.x, format = log10)
+  ) +
+  scale_y_continuous(breaks = seq(0, 100, 25), limits = c(0, 100)) +
+  labs(
+    x = "Nominal perturbation radius (h)",
+    y = "Invalid reconstructed vectors (%)",
+    color = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+p_validity
+save_plot(p_validity, "Figure_CRIF_reconstruction_validity",
+          width = 8, height = 5.2)
+```
+
+```{r stability-session-info}
+sessionInfo()
+```

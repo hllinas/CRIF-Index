@@ -50,53 +50,20 @@ save_plot <- function(p, stem, width=7.2, height=5.0) {
 
 ```
 
-# Experiment 4: Monte Carlo sampling uncertainty
+# Experiment 4: Monte Carlo sampling uncertainty for general rank blocks
 
-This script evaluates the plug-in estimator under a finite discrete power law.
-The exponent estimator is the multinomial maximum-likelihood estimator on the
-known rank support. Bootstrap intervals re-estimate theta in every bootstrap sample.
+This experiment extends the original first-rank CRIF simulation to six
+nondegenerate contiguous rank blocks. Rank labels remain fixed, the
+support is known, and data are generated under the correctly specified
+finite discrete power-law model.
 
-```{r functions, eval=FALSE}
-pl_prob <- function(n,theta) {
-  p <- (1:n)^(-theta); p/sum(p)
-}
-
-fit_theta_counts <- function(counts) {
-
-  n <- length(counts)
-  N <- sum(counts)
-  logr <- log(seq_len(n))
-
-  S <- sum(counts * logr)
-
-  obj <- function(theta) {
-    logZ <- log(sum(exp(-theta * logr)))
-    N * logZ + theta * S
-  }
-
-  optimize(
-    obj,
-    interval = c(0.05, 5)
-  )$minimum
-}
-
-crif1 <- function(k,theta) k/sum((1:k)^(-theta))
-dcrif <- function(k,theta) {
-  H <- sum((1:k)^(-theta))
-  k*sum((1:k)^(-theta)*log(1:k))/H^2
-}
-theta_se_numeric <- function(counts, theta_hat) {
-  f <- function(th) {
-    p <- pl_prob(length(counts),th)
-    -sum(counts*log(p))
-  }
-  h <- 1e-4
-  second <- (f(theta_hat+h)-2*f(theta_hat)+f(theta_hat-h))/h^2
-  sqrt(1/second)
-}
-```
-
-
+The original exponent values, sample sizes, Monte Carlo and bootstrap
+replication counts, seed, maximum-likelihood optimization, and inverse
+moment interpolation are retained. In each Monte Carlo replication,
+one exponent estimate and one bootstrap percentile interval for the
+exponent are reused for all six blocks. The first-rank calculations and
+their original output files are retained. Separate files contain the
+extended results, including estimated standard errors and bias.
 
 ```{r functions_optimo}
 
@@ -210,35 +177,66 @@ make_theta_inverse <- function(model,
 
 ```
 
+```{r general-block-functions}
+# Retain the original formulas for s = 1 to preserve the original
+# numerical calculations, and generalize them for s > 1.
+crif_block <- function(s, k, theta) {
+  if (s == 1L) return(crif1(k, theta))
+  r <- seq.int(s, k)
+  w <- (s / r)^theta
+  length(r) / sum(w)
+}
 
-
-
-
+dcrif_block <- function(s, k, theta) {
+  if (s == 1L) return(dcrif(k, theta))
+  r <- seq.int(s, k)
+  w <- (s / r)^theta
+  H <- sum(w)
+  length(r) * sum(w * log(r / s)) / H^2
+}
+```
 
 ```{r settings}
 set.seed(20261003)
 support_n <- 200
-theta_values <- c(.7,1,1.5,2)
-N_values <- c(250,500,1000,2500,5000)
-k_values <- c(10,50,100)
-R <- 1000      # increase to 1000 or more for final paper
-B <- 999      # increase to 999 for final paper
-#R <- 500      # increase to 1000 or more for final paper
-#B <- 299      # increase to 999 for final paper
-#R <- 30
-#B <- 49
+theta_values <- c(.7, 1, 1.5, 2)
+N_values <- c(250, 500, 1000, 2500, 5000)
+k_values <- c(10, 50, 100)
+R <- 1000
+B <- 999
+
+blocks <- data.frame(
+  s = c(1L, 1L, 1L, 5L, 25L, 50L),
+  k = c(10L, 50L, 100L, 10L, 50L, 100L)
+)
+blocks$reference_group <- ifelse(
+  blocks$s == 1L, "First-rank blocks (s = 1)", "Shifted-reference blocks (s > 1)"
+)
+blocks$block <- paste0("[", blocks$s, ",", blocks$k, "]")
+
+stopifnot(all(blocks$s >= 1L), all(blocks$k <= support_n),
+          all(blocks$k > blocks$s))
+
+# Deterministic derivative check; does not change the random-number stream.
+for (theta in theta_values) {
+  for (j in seq_len(nrow(blocks))) {
+    s <- blocks$s[j]
+    k <- blocks$k[j]
+    h <- 1e-5
+    analytic <- dcrif_block(s, k, theta)
+    numerical <- (crif_block(s, k, theta + h) -
+                  crif_block(s, k, theta - h)) / (2 * h)
+    stopifnot(analytic > 0,
+              abs(analytic - numerical) <= 1e-6 * max(1, abs(analytic)))
+  }
+}
+blocks
 ```
 
-
 ```{r simulation}
-
-# ============================================================
-# Optimized Monte Carlo simulation
-# ============================================================
-
+# Original Monte Carlo / bootstrap draws, in their original order.
+# Evaluate six blocks from the SAME estimate and bootstrap limits.
 model <- make_model(support_n)
-
-# Build inverse mapping once
 theta_inverse <- make_theta_inverse(
   model,
   theta_min = 0.05,
@@ -246,117 +244,108 @@ theta_inverse <- make_theta_inverse(
   grid_size = 20001
 )
 
-out <- vector(
-  "list",
-  length(theta_values) *
-    length(N_values) *
-    R * length(k_values)
-)
-
+n_mc <- length(theta_values) * length(N_values) * R
+out <- vector("list", n_mc)
 z <- qnorm(0.975)
-idx <- 1
+idx <- 1L
+
+block_eval <- function(theta, derivative = FALSE) {
+  f <- if (derivative) dcrif_block else crif_block
+  vapply(seq_len(nrow(blocks)), function(j) {
+    f(blocks$s[j], blocks$k[j], theta)
+  }, numeric(1))
+}
 
 for (theta in theta_values) {
-
   p <- pl_prob(support_n, theta)
+  truth <- block_eval(theta)
 
   for (N in N_values) {
-
     for (rep in seq_len(R)) {
-
-      # Monte Carlo sample
-      counts <- as.vector(
-        rmultinom(1, N, p)
-      )
-
-      # Sufficient statistic
+      # Monte Carlo sample and sufficient statistic (unchanged).
+      counts <- as.vector(rmultinom(1, N, p))
       S <- sum(counts * model$logr)
-
-      # Maximum likelihood estimate
       th <- fit_theta_stat(S, N, model)
-
-      # Fisher-information standard error
       se_th <- theta_se_fisher(th, N, model)
 
-      # Parametric bootstrap
+      # Parametric bootstrap (unchanged).
       p_boot <- pl_prob(support_n, th)
-
-      boot_counts <- rmultinom(
-        B,
-        size = N,
-        prob = p_boot
-      )
-
-      # Bootstrap sufficient statistics
+      boot_counts <- rmultinom(B, size = N, prob = p_boot)
       boot_mean_logrank <- as.vector(
         crossprod(model$logr, boot_counts)
       ) / N
-
-      # Fast bootstrap exponent estimates
-      boot_th <- theta_inverse(
-        boot_mean_logrank
-      )
-
-      # Bootstrap percentile interval for theta
+      boot_th <- theta_inverse(boot_mean_logrank)
       theta_ci <- quantile(
-        boot_th,
-        probs = c(0.025, 0.975),
-        names = FALSE
+        boot_th, probs = c(0.025, 0.975), names = FALSE, type = 7
       )
 
-      # Evaluate the three maximum ranks
-      for (k in k_values) {
+      # All six blocks share th, se_th and theta_ci.
+      est <- block_eval(th)
+      seC <- abs(block_eval(th, derivative = TRUE)) * unname(se_th)
+      lo_d <- est - z * seC
+      hi_d <- est + z * seC
+      lo_b <- block_eval(theta_ci[1])
+      hi_b <- block_eval(theta_ci[2])
 
-        truth <- crif1(k, theta)
-        est <- crif1(k, th)
+      theta_cover <- theta_ci[1] <= theta && theta <= theta_ci[2]
+      boot_cover <- lo_b <= truth & truth <= hi_b
 
-        # Delta-method interval
-        seC <- abs(dcrif(k, th)) * se_th
-
-        lo_d <- est - z * seC
-        hi_d <- est + z * seC
-
-        # Bootstrap interval:
-        # monotone transformation of theta limits
-        ci_b <- c(
-          crif1(k, theta_ci[1]),
-          crif1(k, theta_ci[2])
-        )
-
-        out[[idx]] <- data.frame(
-          theta = theta,
-          N = N,
-          k = k,
-          rep = rep,
-          truth = truth,
-          estimate = est,
-          delta_cover = (
-            lo_d <= truth & truth <= hi_d
-          ),
-          boot_cover = (
-            ci_b[1] <= truth &
-              truth <= ci_b[2]
-          )
-        )
-
-        idx <- idx + 1
-      }
+      # Direct CRIF-scale coverage vs the theta-scale event:
+      # the two are mathematically equivalent for every k > s.
+      out[[idx]] <- data.frame(
+        theta = theta,
+        N = N,
+        s = blocks$s,
+        k = blocks$k,
+        reference_group = blocks$reference_group,
+        block = blocks$block,
+        rep = rep,
+        truth = truth,
+        estimate = est,
+        theta_hat = th,
+        theta_se = unname(se_th),
+        theta_boot_lo = theta_ci[1],
+        theta_boot_hi = theta_ci[2],
+        delta_se = seC,
+        delta_lo = lo_d,
+        delta_hi = hi_d,
+        boot_lo = lo_b,
+        boot_hi = hi_b,
+        delta_cover = lo_d <= truth & truth <= hi_d,
+        boot_cover = boot_cover,
+        theta_boot_cover = theta_cover,
+        delta_outside_range = lo_d < 1 | hi_d > (blocks$k - blocks$s + 1)
+      )
+      idx <- idx + 1L
     }
-
-    cat(
-      "Completed: theta =", theta,
-      "| N =", N, "\n"
-    )
-
+    cat("Completed: theta =", theta, "| N =", N, "\n")
     flush.console()
   }
 }
 
-# ============================================================
-# Summarize simulation results
-# ============================================================
+sim_all <- dplyr::bind_rows(out)
+rm(out)
 
-sim <- dplyr::bind_rows(out)
+# Verify complete data and equivalence of the bootstrap coverage events.
+stopifnot(
+  nrow(sim_all) == n_mc * nrow(blocks),
+  all(is.finite(sim_all$estimate)), all(is.finite(sim_all$delta_se)),
+  all(sim_all$delta_se > 0),
+  all(sim_all$delta_lo <= sim_all$delta_hi),
+  all(sim_all$boot_lo <= sim_all$boot_hi)
+)
+block_counts <- sim_all |>
+  count(theta, N, s, k, name = "replications")
+stopifnot(
+  nrow(block_counts) == length(theta_values) * length(N_values) * nrow(blocks),
+  all(block_counts$replications == R)
+)
+boot_event_mismatches <- sum(sim_all$boot_cover != sim_all$theta_boot_cover)
+
+# Retain the original first-rank output format and figures.
+sim <- sim_all |>
+  filter(s == 1L) |>
+  select(theta, N, k, rep, truth, estimate, delta_cover, boot_cover)
 
 summary <- sim |>
   group_by(theta, N, k) |>
@@ -368,23 +357,82 @@ summary <- sim |>
     .groups = "drop"
   )
 
-write.csv(
-  summary,
-  "../outputs/experiment4_sampling_summary.csv",
-  row.names = FALSE
+write.csv(summary, "../outputs/experiment4_sampling_summary.csv", row.names = FALSE)
+saveRDS(sim, "../outputs/experiment4_simulation_full.rds")
+
+# Summaries for all 120 evaluation configurations.
+block_summary <- sim_all |>
+  group_by(theta, N, s, k, reference_group, block) |>
+  summarise(
+    replications = n(),
+    truth = first(truth),
+    mean_estimate = mean(estimate),
+    bias = mean(estimate - truth),
+    relative_bias_pct = 100 * bias / truth,
+    rmse = sqrt(mean((estimate - truth)^2)),
+    empirical_sd = sd(estimate),
+    mean_delta_se = mean(delta_se),
+    mean_delta_width = mean(delta_hi - delta_lo),
+    mean_bootstrap_width = mean(boot_hi - boot_lo),
+    delta_coverage = mean(delta_cover),
+    bootstrap_coverage = mean(boot_cover),
+    theta_bootstrap_coverage = mean(theta_boot_cover),
+    delta_deviation_pp = 100 * (delta_coverage - 0.95),
+    bootstrap_deviation_pp = 100 * (bootstrap_coverage - 0.95),
+    delta_outside_range_pct = 100 * mean(delta_outside_range),
+    .groups = "drop"
+  )
+
+# Check empirical bootstrap coverage equality across blocks for each
+# data-generating configuration, independently of the reported summaries.
+coverage_check <- block_summary |>
+  group_by(theta, N) |>
+  summarise(
+    bootstrap_coverage_spread = max(bootstrap_coverage) - min(bootstrap_coverage),
+    delta_coverage_spread = max(delta_coverage) - min(delta_coverage),
+    .groups = "drop"
+  )
+
+sim_diagnostics <- data.frame(
+  mc_configurations = length(theta_values) * length(N_values),
+  evaluation_configurations = nrow(block_summary),
+  mc_samples = n_mc,
+  block_evaluations = nrow(sim_all),
+  bootstrap_samples_per_mc = B,
+  bootstrap_event_mismatches = boot_event_mismatches,
+  max_bootstrap_coverage_spread = max(coverage_check$bootstrap_coverage_spread),
+  max_delta_coverage_spread = max(coverage_check$delta_coverage_spread),
+  near_boundary_theta_estimates = sum(
+    sim_all$s == 1L & sim_all$k == k_values[1] &
+      (sim_all$theta_hat <= 0.05 + 1e-6 | sim_all$theta_hat >= 5 - 1e-6)
+  )
 )
 
-# Save complete Monte Carlo results
-saveRDS(
-  sim,
-  "../outputs/experiment4_simulation_full.rds"
+write.csv(block_summary, "../outputs/experiment4_block_summary.csv", row.names = FALSE)
+write.csv(coverage_check, "../outputs/experiment4_block_coverage_check.csv", row.names = FALSE)
+write.csv(sim_diagnostics, "../outputs/experiment4_block_diagnostics.csv", row.names = FALSE)
+saveRDS(sim_all, "../outputs/experiment4_block_simulation_full.rds")
+
+knitr::kable(sim_diagnostics, digits = 8)
+knitr::kable(block_summary |>
+  select(theta, N, s, k, bias, rmse, mean_delta_se, delta_coverage,
+         bootstrap_coverage),
+  digits = 6,
+  caption = "Empirical estimation and interval coverage for all 120 configurations."
 )
 
-summary
+# A mismatch would require inspection (e.g. a floating-point boundary case)
+# before interpreting differences as statistical effects.
+if (boot_event_mismatches != 0L ||
+    max(coverage_check$bootstrap_coverage_spread) != 0) {
+  warning("Bootstrap coverage equivalence check requires inspection; see diagnostics.")
+}
 ```
 
+## Original first-rank figures
 
-
+These two figures retain the original three first-rank evaluation blocks
+and original coverage aggregation as a reproducibility check.
 
 ```{r rmse-figure}
 
@@ -565,4 +613,118 @@ save_plot(
   width = 8.5,
   height = 6.0
 )
+```
+
+
+## Extended graphical analysis for all six blocks
+
+The two reference-rank groups are displayed separately. For each group,
+colors distinguish the three block endpoints. The first two plots use a
+separate vertical scale in each panel; the coverage plot uses a common
+vertical scale to facilitate comparison of coverage across all blocks.
+
+```{r extended-figure-setup}
+block_plot_data <- block_summary |>
+  mutate(
+    reference_group = factor(reference_group,
+       levels = c("First-rank blocks (s = 1)", "Shifted-reference blocks (s > 1)")),
+    theta_label = factor(paste0("theta = ", theta),
+      levels = paste0("theta = ", theta_values)),
+    endpoint = factor(k, levels = k_values)
+  )
+
+endpoint_colors <- c("10" = "#3977A8", "50" = "#218477", "100" = "#101A78")
+
+block_x_scale <- function() {
+  scale_x_log10(
+    breaks = N_values,
+    labels = c("250", "500", "1,000", "2,500", "5,000")
+  )
+}
+
+block_theme <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      legend.position = "bottom",
+      panel.grid.minor = element_blank(),
+      panel.spacing = grid::unit(1.0, "lines"),
+      axis.text.x = element_text(size = 9),
+      strip.text = element_text(size = 10)
+    )
+}
+```
+
+```{r extended-rmse-figure, fig.width=10, fig.height=9}
+p_block_rmse <- ggplot(block_plot_data,
+    aes(x = N, y = rmse, color = endpoint, group = endpoint)) +
+  geom_line(linewidth = .85) +
+  geom_point(size = 1.7) +
+  scale_color_manual(values = endpoint_colors, name = "Block endpoint k") +
+  block_x_scale() +
+  facet_wrap(vars(theta_label, reference_group), ncol = 2,
+             scales = "free_y") +
+  labs(x = "Sample size (N)", y = "RMSE") +
+  block_theme()
+
+p_block_rmse
+save_plot(p_block_rmse, "Figure_CRIF_block_RMSE", width = 10, height = 9)
+```
+
+```{r extended-bias-figure, fig.width=10, fig.height=9}
+p_block_bias <- ggplot(block_plot_data,
+    aes(x = N, y = bias, color = endpoint, group = endpoint)) +
+  geom_hline(yintercept = 0, color = "grey45", linewidth = .5) +
+  geom_line(linewidth = .85) +
+  geom_point(size = 1.7) +
+  scale_color_manual(values = endpoint_colors, name = "Block endpoint k") +
+  block_x_scale() +
+  facet_wrap(vars(theta_label, reference_group), ncol = 2,
+             scales = "free_y") +
+  labs(x = "Sample size (N)", y = "Empirical bias") +
+  block_theme()
+
+p_block_bias
+save_plot(p_block_bias, "Figure_CRIF_block_bias", width = 10, height = 9)
+```
+
+```{r extended-coverage-figure, fig.width=10, fig.height=9}
+delta_plot_data <- block_plot_data |>
+  transmute(theta_label, reference_group, N,
+            series = paste0("Delta: k = ", endpoint),
+            deviation = delta_deviation_pp)
+
+# One exponent-scale bootstrap coverage curve in each panel, since the
+# coverage event is identical across the nondegenerate rank blocks.
+# This is not an average of the six correlated block coverages.
+bootstrap_plot_data <- block_plot_data |>
+  filter(k == k_values[1]) |>
+  transmute(theta_label, reference_group, N,
+            series = "Bootstrap (common)",
+            deviation = 100 * (theta_bootstrap_coverage - .95))
+
+series_levels <- c("Delta: k = 10", "Delta: k = 50",
+                   "Delta: k = 100", "Bootstrap (common)")
+coverage_plot_data <- bind_rows(delta_plot_data, bootstrap_plot_data) |>
+  mutate(series = factor(series, levels = series_levels))
+
+p_block_cov <- ggplot(coverage_plot_data,
+    aes(x = N, y = deviation, color = series, linetype = series, group = series)) +
+  geom_hline(yintercept = 0, color = "grey45", linewidth = .5) +
+  geom_line(linewidth = .85) +
+  geom_point(size = 1.7) +
+  scale_color_manual(values = setNames(c(unname(endpoint_colors), "black"), series_levels),
+                     name = NULL) +
+  scale_linetype_manual(values = setNames(c(rep("solid", 3), "dashed"), series_levels),
+                        name = NULL) +
+  block_x_scale() +
+  facet_wrap(vars(theta_label, reference_group), ncol = 2) +
+  labs(x = "Sample size (N)", y = "Coverage deviation (percentage points)") +
+  block_theme()
+
+p_block_cov
+save_plot(p_block_cov, "Figure_CRIF_block_coverage", width = 10, height = 9)
+```
+
+```{r extended-session-info}
+sessionInfo()
 ```

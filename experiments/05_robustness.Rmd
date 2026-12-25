@@ -1,0 +1,623 @@
+---
+title: "CRIF reproducible experiment"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo=TRUE,
+  warning=FALSE,
+  message=FALSE
+)
+
+# Load required packages
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Create output directories
+dir.create("../figures", showWarnings=FALSE, recursive=TRUE)
+dir.create("../outputs", showWarnings=FALSE, recursive=TRUE)
+
+# Set graphical theme
+theme_set(theme_minimal(base_size=12))
+
+# Save figures in publication formats
+save_plot <- function(p, stem, width=7.2, height=5.0) {
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".png")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    dpi=600
+  )
+
+  ggsave(
+    file.path("../figures", paste0(stem, ".pdf")),
+    p,
+    width=width,
+    height=height,
+    units="in",
+    device="pdf"
+  )
+}
+
+
+```
+
+# Experiment 5: Robustness under power-law model misspecification
+
+The goal is to distinguish sampling uncertainty from structural error
+when a finite power-law model is fitted to a different ranked
+distribution. CRIF itself remains defined for any strictly positive
+ranked probability distribution. Fixed rank labels and known support
+are retained, as in Experiment 4.
+
+A correctly specified power law with exponent 1.5 is used as a control.
+Two alternatives from the reconstruction experiment are considered:
+exponential weights and broken-power-law weights. All distributions
+are strictly positive and nonincreasing on 200 ranks.
+
+For a true probability vector $q$, the target is
+$C_q(s,k)=(k-s+1)q_s/\sum_{r=s}^k q_r$. Define the population
+power-law projection by
+$\theta^*=\arg\min_{\theta\in[0.05,5]}D_{KL}(q\Vert p_\theta)$.
+For an interior solution the expected log-rank under the fitted
+model matches that under $q$. The corresponding model-implied
+target is $C_{\theta^*}(s,k)$. Its difference from $C_q(s,k)$
+quantifies structural model error, separately from sampling error.
+
+The delta and parametric bootstrap intervals are constructed under
+the working power-law model, exactly as in Experiment 4. They are
+not assumed to provide valid inference under misspecification.
+Coverage is evaluated against both the true CRIF and the
+population power-law projection.
+
+```{r functions_optimo}
+
+# ============================================================
+# Discrete power-law model
+# ============================================================
+
+pl_prob <- function(n, theta) {
+  r <- seq_len(n)
+  p <- r^(-theta)
+  p / sum(p)
+}
+
+# CRIF at the first reference rank
+crif1 <- function(k, theta) {
+  k / sum(seq_len(k)^(-theta))
+}
+
+# Derivative of CRIF with respect to theta
+dcrif <- function(k, theta) {
+  r <- seq_len(k)
+  w <- r^(-theta)
+  H <- sum(w)
+
+  k * sum(w * log(r)) / H^2
+}
+
+# ============================================================
+# Precompute support quantities
+# ============================================================
+
+make_model <- function(n) {
+  logr <- log(seq_len(n))
+
+  list(
+    n = n,
+    logr = logr
+  )
+}
+
+# Expected log-rank and variance under power law
+model_moments <- function(theta, model) {
+
+  w <- exp(-theta * model$logr)
+  p <- w / sum(w)
+
+  mu <- sum(p * model$logr)
+  variance <- sum(p * (model$logr - mu)^2)
+
+  c(mu = mu, variance = variance)
+}
+
+# ============================================================
+# MLE using sufficient statistic
+# ============================================================
+
+fit_theta_stat <- function(S, N, model) {
+
+  obj <- function(theta) {
+    logZ <- log(sum(exp(-theta * model$logr)))
+    N * logZ + theta * S
+  }
+
+  optimize(
+    obj,
+    interval = c(0.05, 5),
+    tol = 1e-8
+  )$minimum
+}
+
+# Fisher-information standard error
+theta_se_fisher <- function(theta_hat, N, model) {
+
+  moments <- model_moments(theta_hat, model)
+
+  1 / sqrt(N * moments["variance"])
+}
+
+# ============================================================
+# Fast bootstrap MLE via inverse moment matching
+# ============================================================
+
+make_theta_inverse <- function(model,
+                               theta_min = 0.05,
+                               theta_max = 5,
+                               grid_size = 20001) {
+
+  theta_grid <- seq(
+    theta_min,
+    theta_max,
+    length.out = grid_size
+  )
+
+  mu_grid <- vapply(
+    theta_grid,
+    function(th) model_moments(th, model)["mu"],
+    numeric(1)
+  )
+
+  function(sample_mean_logrank) {
+
+    approx(
+      x = rev(mu_grid),
+      y = rev(theta_grid),
+      xout = sample_mean_logrank,
+      rule = 2,
+      ties = "ordered"
+    )$y
+  }
+}
+
+```
+
+```{r general-block-functions}
+# Retain the original formulas for s = 1 to preserve the original
+# numerical calculations, and generalize them for s > 1.
+crif_block <- function(s, k, theta) {
+  if (s == 1L) return(crif1(k, theta))
+  r <- seq.int(s, k)
+  w <- (s / r)^theta
+  length(r) / sum(w)
+}
+
+dcrif_block <- function(s, k, theta) {
+  if (s == 1L) return(dcrif(k, theta))
+  r <- seq.int(s, k)
+  w <- (s / r)^theta
+  H <- sum(w)
+  length(r) * sum(w * log(r / s)) / H^2
+}
+```
+
+
+```{r misspecification-settings}
+set.seed(20261223)
+support_n <- 200L
+N_values <- c(250, 500, 1000, 2500, 5000)
+R <- 1000L
+B <- 999L
+theta_min <- 0.05
+theta_max <- 5
+model <- make_model(support_n)
+theta_inverse <- make_theta_inverse(model,
+                                    theta_min = theta_min,
+                                    theta_max = theta_max,
+                                    grid_size = 20001)
+z <- qnorm(.975)
+
+blocks <- data.frame(
+  s = c(1L, 1L, 1L, 5L, 25L, 50L),
+  k = c(10L, 50L, 100L, 10L, 50L, 100L)
+)
+blocks$block <- paste0("[", blocks$s, ",", blocks$k, "]")
+blocks$reference_group <- ifelse(blocks$s == 1L,
+  "First-rank blocks (s = 1)", "Shifted-reference blocks (s > 1)")
+block_levels <- blocks$block
+
+r <- seq_len(support_n)
+normalize <- function(w) w / sum(w)
+distributions <- list(
+  "Power law (control)" = pl_prob(support_n, 1.5),
+  "Exponential" = normalize(exp(-.035 * r)),
+  "Broken power law" = normalize(ifelse(
+    r <= 35, r^(-1.5), 35^(.9) * r^(-2.4)
+  ))
+)
+distribution_levels <- names(distributions)
+stopifnot(all(vapply(distributions, function(q) {
+  all(q > 0) && all(diff(q) <= 0) && abs(sum(q) - 1) < 1e-12
+}, logical(1))))
+
+block_eval <- function(theta, derivative = FALSE) {
+  f <- if (derivative) dcrif_block else crif_block
+  vapply(seq_len(nrow(blocks)), function(j) {
+    f(blocks$s[j], blocks$k[j], theta)
+  }, numeric(1))
+}
+
+crif_q <- function(q, s, k) {
+  (k - s + 1) * q[s] / sum(q[seq.int(s, k)])
+}
+
+# The derivative of the population negative log-likelihood is
+# E_q(log X) - E_theta(log X). The latter expectation decreases
+# strictly with theta; use root finding for the interior projection.
+population_projection <- function(q) {
+  mu_q <- sum(q * model$logr)
+  moment_difference <- function(theta) {
+    unname(model_moments(theta, model)["mu"]) - mu_q
+  }
+  if (moment_difference(theta_min) <= 0) return(theta_min)
+  if (moment_difference(theta_max) >= 0) return(theta_max)
+  uniroot(moment_difference, c(theta_min, theta_max), tol = 1e-12)$root
+}
+```
+
+## Population projection and structural discrepancies
+
+```{r population-projection}
+projection_rows <- lapply(distribution_levels, function(nm) {
+  q <- distributions[[nm]]
+  th_star <- population_projection(q)
+  # The true parameter is known exactly in the control.
+  if (nm == "Power law (control)") {
+    stopifnot(abs(th_star - 1.5) < 1e-9)
+    th_star <- 1.5
+  }
+
+  p_star <- pl_prob(support_n, th_star)
+  true_crif <- vapply(seq_len(nrow(blocks)), function(j) {
+    crif_q(q, blocks$s[j], blocks$k[j])
+  }, numeric(1))
+  pseudo_crif <- block_eval(th_star)
+
+  # Use the identical numerical expression in the correctly specified
+  # case, after checking the equivalent normalized-weight calculation.
+  if (nm == "Power law (control)") {
+    stopifnot(max(abs(true_crif - pseudo_crif)) < 1e-12)
+    true_crif <- pseudo_crif
+  }
+
+  mu_q <- sum(q * model$logr)
+  var_q <- sum(q * (model$logr - mu_q)^2)
+  moments_star <- model_moments(th_star, model)
+  var_star <- unname(moments_star["variance"])
+  kl <- sum(q * log(q / p_star))
+
+  data.frame(
+    distribution = nm,
+    s = blocks$s,
+    k = blocks$k,
+    block = blocks$block,
+    reference_group = blocks$reference_group,
+    theta_star = th_star,
+    true_crif = true_crif,
+    projected_crif = pseudo_crif,
+    structural_bias = pseudo_crif - true_crif,
+    structural_bias_pct = 100 * (pseudo_crif - true_crif) / true_crif,
+    kl_divergence = kl,
+    score_residual = mu_q - unname(moments_star["mu"]),
+    true_logrank_variance = var_q,
+    projected_logrank_variance = var_star
+  )
+})
+structural <- bind_rows(projection_rows)
+
+stopifnot(nrow(structural) == length(distributions) * nrow(blocks),
+          all(structural$theta_star > theta_min),
+          all(structural$theta_star < theta_max),
+          max(abs(structural$score_residual)) < 1e-9,
+          all(structural$kl_divergence >= -1e-12),
+          all(structural$true_crif >= 1 - 1e-12),
+          all(structural$true_crif < structural$k - structural$s + 1))
+
+write.csv(structural, "../outputs/experiment5_structural_discrepancies.csv",
+          row.names = FALSE)
+knitr::kable(structural |>
+  select(distribution, block, theta_star, kl_divergence, true_crif,
+         projected_crif, structural_bias_pct), digits = 6,
+  caption = "Population power-law projections and structural CRIF discrepancies.")
+```
+
+## Monte Carlo simulation
+
+```{r misspecification-simulation}
+n_mc <- length(distributions) * length(N_values) * R
+out <- vector("list", n_mc)
+idx <- 1L
+
+for (nm in distribution_levels) {
+  q <- distributions[[nm]]
+  pop <- structural[structural$distribution == nm, ]
+  stopifnot(identical(pop$block, blocks$block))
+  th_star <- pop$theta_star[1]
+  truth <- pop$true_crif
+  projected <- pop$projected_crif
+
+  for (N in N_values) {
+    for (rep in seq_len(R)) {
+      # Generate under q; fit the working power-law model.
+      counts <- as.vector(rmultinom(1, N, q))
+      S <- sum(counts * model$logr)
+      th <- fit_theta_stat(S, N, model)
+      se_th <- unname(theta_se_fisher(th, N, model))
+
+      # Model-based parametric bootstrap, not a robust bootstrap.
+      boot_counts <- rmultinom(B, size = N, prob = pl_prob(support_n, th))
+      boot_mean_logrank <- as.vector(
+        crossprod(model$logr, boot_counts)
+      ) / N
+      boot_th <- theta_inverse(boot_mean_logrank)
+      theta_ci <- quantile(boot_th, probs = c(.025, .975),
+                           names = FALSE, type = 7)
+
+      est <- block_eval(th)
+      seC <- abs(block_eval(th, derivative = TRUE)) * se_th
+      lo_d <- est - z * seC
+      hi_d <- est + z * seC
+      lo_b <- block_eval(theta_ci[1])
+      hi_b <- block_eval(theta_ci[2])
+      theta_cover_star <- theta_ci[1] <= th_star && th_star <= theta_ci[2]
+
+      out[[idx]] <- data.frame(
+        distribution = nm, N = N, rep = rep,
+        s = blocks$s, k = blocks$k, block = blocks$block,
+        reference_group = blocks$reference_group,
+        theta_star = th_star, theta_hat = th, theta_se = se_th,
+        theta_boot_lo = theta_ci[1], theta_boot_hi = theta_ci[2],
+        true_crif = truth, projected_crif = projected,
+        structural_bias = projected - truth,
+        estimate = est, delta_se = seC,
+        delta_lo = lo_d, delta_hi = hi_d,
+        boot_lo = lo_b, boot_hi = hi_b,
+        delta_cover_true = lo_d <= truth & truth <= hi_d,
+        boot_cover_true = lo_b <= truth & truth <= hi_b,
+        delta_cover_projected = lo_d <= projected & projected <= hi_d,
+        boot_cover_projected = lo_b <= projected & projected <= hi_b,
+        theta_boot_cover_projected = theta_cover_star
+      )
+      idx <- idx + 1L
+    }
+    cat("Completed:", nm, "| N =", N, "\n")
+    flush.console()
+  }
+}
+
+sim <- bind_rows(out)
+rm(out)
+stopifnot(nrow(sim) == n_mc * nrow(blocks),
+          all(is.finite(sim$estimate)), all(sim$delta_se > 0),
+          all(sim$delta_lo <= sim$delta_hi),
+          all(sim$boot_lo <= sim$boot_hi))
+```
+
+## Summary and diagnostic checks
+
+```{r misspecification-summary, warning=TRUE}
+summary <- sim |>
+  group_by(distribution, N, s, k, block, reference_group) |>
+  summarise(
+    replications = n(),
+    theta_star = first(theta_star),
+    mean_theta_hat = mean(theta_hat),
+    true_crif = first(true_crif),
+    projected_crif = first(projected_crif),
+    structural_bias = first(structural_bias),
+    structural_bias_pct = 100 * structural_bias / true_crif,
+    mean_estimate = mean(estimate),
+    bias_true = mean(estimate - true_crif),
+    bias_projected = mean(estimate - projected_crif),
+    relative_bias_true_pct = 100 * bias_true / true_crif,
+    rmse_true = sqrt(mean((estimate - true_crif)^2)),
+    rmse_projected = sqrt(mean((estimate - projected_crif)^2)),
+    relative_rmse_true_pct = 100 * rmse_true / true_crif,
+    empirical_sd = sd(estimate),
+    mean_delta_se = mean(delta_se),
+    mean_delta_width = mean(delta_hi - delta_lo),
+    mean_bootstrap_width = mean(boot_hi - boot_lo),
+    delta_coverage_true = mean(delta_cover_true),
+    bootstrap_coverage_true = mean(boot_cover_true),
+    delta_coverage_projected = mean(delta_cover_projected),
+    bootstrap_coverage_projected = mean(boot_cover_projected),
+    theta_bootstrap_coverage_projected = mean(theta_boot_cover_projected),
+    bias_decomposition_error = bias_true - bias_projected - structural_bias,
+    .groups = "drop"
+  )
+
+coverage_check <- summary |>
+  group_by(distribution, N) |>
+  summarise(
+    bootstrap_true_spread = max(bootstrap_coverage_true) - min(bootstrap_coverage_true),
+    bootstrap_projected_spread = max(bootstrap_coverage_projected) -
+      min(bootstrap_coverage_projected),
+    .groups = "drop"
+  )
+
+control <- sim[sim$distribution == "Power law (control)", ]
+diagnostics <- data.frame(
+  mc_configurations = length(distributions) * length(N_values),
+  evaluation_configurations = nrow(summary),
+  mc_samples = n_mc,
+  block_evaluations = nrow(sim),
+  bootstrap_samples_per_mc = B,
+  projection_event_mismatches =
+    sum(sim$boot_cover_projected != sim$theta_boot_cover_projected),
+  max_projected_bootstrap_coverage_spread =
+    max(coverage_check$bootstrap_projected_spread),
+  max_bias_decomposition_error = max(abs(summary$bias_decomposition_error)),
+  control_true_projected_bootstrap_mismatches =
+    sum(control$boot_cover_true != control$boot_cover_projected),
+  near_boundary_theta_estimates =
+    sum(sim$s == 1L & sim$k == 10L &
+          (sim$theta_hat <= theta_min + 1e-6 |
+           sim$theta_hat >= theta_max - 1e-6))
+)
+
+stopifnot(nrow(summary) == length(distributions) * length(N_values) * nrow(blocks),
+          all(summary$replications == R),
+          diagnostics$max_bias_decomposition_error < 1e-10)
+
+write.csv(summary, "../outputs/experiment5_misspecification_summary.csv",
+          row.names = FALSE)
+write.csv(coverage_check, "../outputs/experiment5_coverage_check.csv",
+          row.names = FALSE)
+write.csv(diagnostics, "../outputs/experiment5_misspecification_diagnostics.csv",
+          row.names = FALSE)
+saveRDS(sim, "../outputs/experiment5_misspecification_full.rds")
+
+knitr::kable(diagnostics, digits = 10)
+knitr::kable(summary |>
+  filter(N %in% c(250, 5000)) |>
+  select(distribution, N, block, true_crif, projected_crif,
+         relative_bias_true_pct, relative_rmse_true_pct,
+         delta_coverage_true, bootstrap_coverage_true,
+         delta_coverage_projected, bootstrap_coverage_projected),
+  digits = 5)
+
+if (diagnostics$projection_event_mismatches != 0L ||
+    diagnostics$max_projected_bootstrap_coverage_spread != 0 ||
+    diagnostics$control_true_projected_bootstrap_mismatches != 0L) {
+  warning("Coverage equivalence requires inspection; see diagnostics.")
+}
+```
+
+## Graphical assessment
+
+The structural discrepancy is shown relative to the true CRIF. Relative
+RMSE is expressed as a percentage of the true CRIF and the dashed lines
+show the magnitude of the population structural discrepancy, not a
+lower bound for finite-sample RMSE. Confidence interval coverage is
+reported against the true CRIF rather than the power-law projection.
+
+```{r misspecification-figure-settings}
+group_levels <- c("First-rank blocks (s = 1)", "Shifted-reference blocks (s > 1)")
+endpoint_colors <- c("10" = "#3977A8", "50" = "#218477", "100" = "#101A78")
+dgp_colors <- c("Power law (control)" = "#507AA0",
+                "Exponential" = "#B75B3D",
+                "Broken power law" = "#218477")
+
+plotdat <- summary |>
+  mutate(
+    distribution = factor(distribution, levels = distribution_levels),
+    reference_group = factor(reference_group, levels = group_levels),
+    endpoint = factor(k, levels = c(10, 50, 100))
+  )
+structdat <- structural |>
+  mutate(
+    distribution = factor(distribution, levels = distribution_levels),
+    block = factor(block, levels = rev(block_levels))
+  )
+x_scale <- function() {
+  scale_x_log10(breaks = N_values,
+    labels = c("250", "500", "1,000", "2,500", "5,000"))
+}
+plot_theme <- function() {
+  theme_minimal(base_size = 12) +
+    theme(panel.grid.minor = element_blank(),
+          legend.position = "bottom",
+          panel.spacing = grid::unit(1.0, "lines"),
+          strip.text = element_text(size = 10),
+          axis.text.x = element_text(size = 9))
+}
+```
+
+```{r misspecification-structural-figure, fig.width=10, fig.height=4.6}
+p_gap <- ggplot(structdat,
+                aes(x = structural_bias_pct, y = block, fill = distribution)) +
+  geom_vline(xintercept = 0, linewidth = .5, color = "grey40") +
+  geom_col(width = .65) +
+  facet_wrap(~distribution, nrow = 1) +
+  scale_fill_manual(values = dgp_colors, guide = "none") +
+  labs(x = "Structural CRIF discrepancy (%)", y = "Rank block [s,k]") +
+  plot_theme()
+
+p_gap
+save_plot(p_gap, "Figure_CRIF_misspecification_gap", width = 10, height = 4.6)
+```
+
+```{r misspecification-rmse-figure, fig.width=10, fig.height=8}
+rmse_plot_data <- plotdat |>
+  transmute(distribution, reference_group, endpoint, N,
+            series = "Relative RMSE", error = relative_rmse_true_pct)
+gap_plot_data <- plotdat |>
+  filter(abs(structural_bias_pct) > 1e-10) |>
+  transmute(distribution, reference_group, endpoint, N,
+            series = "Absolute structural discrepancy",
+            error = abs(structural_bias_pct))
+error_plot_data <- bind_rows(rmse_plot_data, gap_plot_data) |>
+  mutate(series = factor(series,
+          levels = c("Relative RMSE", "Absolute structural discrepancy")))
+
+p_rmse <- ggplot(error_plot_data,
+  aes(N, error, color = endpoint, linetype = series,
+      group = interaction(endpoint, series))) +
+  geom_line(linewidth = .85) +
+  geom_point(data = subset(error_plot_data, series == "Relative RMSE"), size = 1.5) +
+  scale_color_manual(values = endpoint_colors, name = "Endpoint k") +
+  scale_linetype_manual(values = c("Relative RMSE" = "solid",
+                                  "Absolute structural discrepancy" = "dashed"),
+                        name = NULL) +
+  x_scale() +
+  scale_y_log10(labels = scales::label_number()) +
+  facet_wrap(vars(distribution, reference_group), ncol = 2, scales = "free_y") +
+  labs(x = "Sample size (N)", y = "Relative error (%)") +
+  plot_theme()
+
+p_rmse
+save_plot(p_rmse, "Figure_CRIF_misspecification_RMSE", width = 10, height = 8)
+```
+
+```{r misspecification-coverage-figure, fig.width=10, fig.height=8}
+cov_plot_data <- plotdat |>
+  select(distribution, reference_group, endpoint, N,
+         delta_coverage_true, bootstrap_coverage_true) |>
+  pivot_longer(ends_with("_true"), names_to = "method", values_to = "coverage") |>
+  mutate(
+    coverage_pct = 100 * coverage,
+    method = factor(method,
+      levels = c("delta_coverage_true", "bootstrap_coverage_true"),
+      labels = c("Delta method", "Bootstrap"))
+  )
+
+p_cov <- ggplot(cov_plot_data,
+  aes(N, coverage_pct, color = endpoint, linetype = method,
+      group = interaction(endpoint, method))) +
+  geom_hline(yintercept = 95, color = "grey40", linewidth = .55) +
+  geom_line(linewidth = .85) +
+  geom_point(size = 1.5) +
+  scale_color_manual(values = endpoint_colors, name = "Endpoint k") +
+  scale_linetype_manual(values = c("Delta method" = "solid", "Bootstrap" = "dashed"),
+                        name = NULL) +
+  x_scale() +
+  scale_y_continuous(breaks = seq(0, 100, 25), limits = c(0, 100)) +
+  facet_wrap(vars(distribution, reference_group), ncol = 2) +
+  labs(x = "Sample size (N)", y = "Coverage of true CRIF (%)") +
+  plot_theme()
+
+p_cov
+save_plot(p_cov, "Figure_CRIF_misspecification_coverage", width = 10, height = 8)
+```
+
+```{r misspecification-session-info}
+sessionInfo()
+```
