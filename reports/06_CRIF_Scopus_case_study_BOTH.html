@@ -358,6 +358,10 @@ social resilience Table 3</h1>
 <li><a href="#source-and-scope" id="toc-source-and-scope">Source and
 scope</a></li>
 <li><a href="#definitions-and-comparison" id="toc-definitions-and-comparison">Definitions and comparison</a></li>
+<li><a href="#direct-comparison-of-empirical-and-published-fitted-rifs" id="toc-direct-comparison-of-empirical-and-published-fitted-rifs">Direct
+comparison of empirical and published fitted RIFs</a></li>
+<li><a href="#conditional-probability-shares-and-rounding-sensitivity" id="toc-conditional-probability-shares-and-rounding-sensitivity">Conditional
+probability shares and rounding sensitivity</a></li>
 <li><a href="#figure-1-first-rank-profiles-both-definitions" id="toc-figure-1-first-rank-profiles-both-definitions">Figure 1:
 First-rank profiles, both definitions</a></li>
 <li><a href="#figure-2-four-crif-dominance-matrices" id="toc-figure-2-four-crif-dominance-matrices">Figure 2: Four CRIF
@@ -448,6 +452,381 @@ print(profiles)</code></pre>
  }))
 }))
 write_csv(matrix_long,&quot;../outputs/CRIF_top9_matrix_long.csv&quot;)</code></pre>
+</div>
+<div id="direct-comparison-of-empirical-and-published-fitted-rifs" class="section level2">
+<h2>Direct comparison of empirical and published fitted RIFs</h2>
+<pre class="r"><code>stopifnot(&quot;probability_published&quot; %in% names(dat))
+stopifnot(all(dat$probability_published &gt; 0))
+
+rif_comparison &lt;- dat %&gt;%
+  group_by(group) %&gt;%
+  arrange(rank, .by_group = TRUE) %&gt;%
+  mutate(
+    rif_empirical = first(frequency) / frequency,
+    rif_from_probability =
+      first(probability_published) / probability_published,
+    rif_difference = rif_published - rif_empirical,
+    rif_ratio = rif_published / rif_empirical
+  ) %&gt;%
+  ungroup()
+
+write_csv(
+  rif_comparison,
+  &quot;../outputs/CRIF_top9_RIF_comparison.csv&quot;
+)
+
+knitr::kable(
+  rif_comparison %&gt;%
+    select(group, rank, keyword, frequency,
+           rif_empirical, rif_published, rif_ratio),
+  digits = 3
+)</code></pre>
+<table>
+<colgroup>
+<col width="17%" />
+<col width="5%" />
+<col width="25%" />
+<col width="10%" />
+<col width="15%" />
+<col width="15%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">group</th>
+<th align="right">rank</th>
+<th align="left">keyword</th>
+<th align="right">frequency</th>
+<th align="right">rif_empirical</th>
+<th align="right">rif_published</th>
+<th align="right">rif_ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">1</td>
+<td align="left">COVID-19</td>
+<td align="right">30</td>
+<td align="right">1.000</td>
+<td align="right">1.000</td>
+<td align="right">1.000</td>
+</tr>
+<tr class="even">
+<td align="left">Author keywords</td>
+<td align="right">2</td>
+<td align="left">vulnerability</td>
+<td align="right">20</td>
+<td align="right">1.500</td>
+<td align="right">2.735</td>
+<td align="right">1.823</td>
+</tr>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">3</td>
+<td align="left">community resilience</td>
+<td align="right">20</td>
+<td align="right">1.500</td>
+<td align="right">5.583</td>
+<td align="right">3.722</td>
+</tr>
+<tr class="even">
+<td align="left">Author keywords</td>
+<td align="right">4</td>
+<td align="left">climate change</td>
+<td align="right">19</td>
+<td align="right">1.579</td>
+<td align="right">9.571</td>
+<td align="right">6.062</td>
+</tr>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">5</td>
+<td align="left">urban resilience</td>
+<td align="right">15</td>
+<td align="right">2.000</td>
+<td align="right">14.889</td>
+<td align="right">7.444</td>
+</tr>
+<tr class="even">
+<td align="left">Author keywords</td>
+<td align="right">6</td>
+<td align="left">social capital</td>
+<td align="right">15</td>
+<td align="right">2.000</td>
+<td align="right">22.333</td>
+<td align="right">11.166</td>
+</tr>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">7</td>
+<td align="left">adaptive capacity</td>
+<td align="right">10</td>
+<td align="right">3.000</td>
+<td align="right">33.500</td>
+<td align="right">11.167</td>
+</tr>
+<tr class="even">
+<td align="left">Author keywords</td>
+<td align="right">8</td>
+<td align="left">migration</td>
+<td align="right">10</td>
+<td align="right">3.000</td>
+<td align="right">44.667</td>
+<td align="right">14.889</td>
+</tr>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">9</td>
+<td align="left">adaptation</td>
+<td align="right">9</td>
+<td align="right">3.333</td>
+<td align="right">44.667</td>
+<td align="right">13.400</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">1</td>
+<td align="left">climate change</td>
+<td align="right">40</td>
+<td align="right">1.000</td>
+<td align="right">1.000</td>
+<td align="right">1.000</td>
+</tr>
+<tr class="odd">
+<td align="left">Index keywords</td>
+<td align="right">2</td>
+<td align="left">human</td>
+<td align="right">30</td>
+<td align="right">1.333</td>
+<td align="right">4.993</td>
+<td align="right">3.745</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">3</td>
+<td align="left">vulnerability</td>
+<td align="right">25</td>
+<td align="right">1.600</td>
+<td align="right">12.800</td>
+<td align="right">8.000</td>
+</tr>
+<tr class="odd">
+<td align="left">Index keywords</td>
+<td align="right">4</td>
+<td align="left">decision making</td>
+<td align="right">24</td>
+<td align="right">1.667</td>
+<td align="right">25.143</td>
+<td align="right">15.086</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">5</td>
+<td align="left">COVID-19</td>
+<td align="right">20</td>
+<td align="right">2.000</td>
+<td align="right">41.412</td>
+<td align="right">20.706</td>
+</tr>
+<tr class="odd">
+<td align="left">Index keywords</td>
+<td align="right">6</td>
+<td align="left">sustainability</td>
+<td align="right">17</td>
+<td align="right">2.353</td>
+<td align="right">88.000</td>
+<td align="right">37.400</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">7</td>
+<td align="left">sustainable development</td>
+<td align="right">17</td>
+<td align="right">2.353</td>
+<td align="right">117.333</td>
+<td align="right">49.867</td>
+</tr>
+<tr class="odd">
+<td align="left">Index keywords</td>
+<td align="right">8</td>
+<td align="left">adaptive management</td>
+<td align="right">17</td>
+<td align="right">2.353</td>
+<td align="right">176.000</td>
+<td align="right">74.800</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">9</td>
+<td align="left">disaster management</td>
+<td align="right">16</td>
+<td align="right">2.500</td>
+<td align="right">234.667</td>
+<td align="right">93.867</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="conditional-probability-shares-and-rounding-sensitivity" class="section level2">
+<h2>Conditional probability shares and rounding sensitivity</h2>
+<pre class="r"><code>rounding_error &lt;- 0.0005
+
+rounding_summary &lt;- bind_rows(
+  lapply(split(dat, dat$group), function(z) {
+
+    f &lt;- z$frequency
+    q &lt;- 1 / z$rif_published
+    p &lt;- z$probability_published
+
+    bind_rows(lapply(c(3, 5, 9), function(k) {
+
+      lower &lt;- k * (p[1] - rounding_error) /
+        ((p[1] - rounding_error) +
+           sum(p[2:k] + rounding_error))
+
+      upper &lt;- k * (p[1] + rounding_error) /
+        ((p[1] + rounding_error) +
+           sum(p[2:k] - rounding_error))
+
+      tibble(
+        group = z$group[1],
+        s = 1,
+        k = k,
+        crif_empirical = crif(f, 1, k),
+        crif_fitted_rif = crif(q, 1, k),
+        crif_fitted_probability = crif(p, 1, k),
+        empirical_share = f[1] / sum(f[1:k]),
+        fitted_share = q[1] / sum(q[1:k]),
+        rounding_lower = lower,
+        rounding_upper = upper,
+        fitted_minus_empirical =
+          crif(q, 1, k) - crif(f, 1, k)
+      )
+
+    }))
+  })
+)
+
+write_csv(
+  rounding_summary,
+  &quot;../outputs/CRIF_top9_rounding_sensitivity.csv&quot;
+)
+
+knitr::kable(rounding_summary, digits = 6)</code></pre>
+<table style="width:100%;">
+<colgroup>
+<col width="10%" />
+<col width="1%" />
+<col width="1%" />
+<col width="9%" />
+<col width="10%" />
+<col width="15%" />
+<col width="10%" />
+<col width="8%" />
+<col width="9%" />
+<col width="9%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">group</th>
+<th align="right">s</th>
+<th align="right">k</th>
+<th align="right">crif_empirical</th>
+<th align="right">crif_fitted_rif</th>
+<th align="right">crif_fitted_probability</th>
+<th align="right">empirical_share</th>
+<th align="right">fitted_share</th>
+<th align="right">rounding_lower</th>
+<th align="right">rounding_upper</th>
+<th align="right">fitted_minus_empirical</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">1</td>
+<td align="right">3</td>
+<td align="right">1.285714</td>
+<td align="right">1.942067</td>
+<td align="right">1.942029</td>
+<td align="right">0.428571</td>
+<td align="right">0.647356</td>
+<td align="right">1.930120</td>
+<td align="right">1.953995</td>
+<td align="right">0.656353</td>
+</tr>
+<tr class="even">
+<td align="left">Author keywords</td>
+<td align="right">1</td>
+<td align="right">5</td>
+<td align="right">1.442308</td>
+<td align="right">2.913088</td>
+<td align="right">2.913043</td>
+<td align="right">0.288462</td>
+<td align="right">0.582618</td>
+<td align="right">2.883369</td>
+<td align="right">2.943107</td>
+<td align="right">1.470780</td>
+</tr>
+<tr class="odd">
+<td align="left">Author keywords</td>
+<td align="right">1</td>
+<td align="right">9</td>
+<td align="right">1.824324</td>
+<td align="right">4.902508</td>
+<td align="right">4.902439</td>
+<td align="right">0.202703</td>
+<td align="right">0.544723</td>
+<td align="right">4.815631</td>
+<td align="right">4.991753</td>
+<td align="right">3.078183</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">1</td>
+<td align="right">3</td>
+<td align="right">1.263158</td>
+<td align="right">2.346673</td>
+<td align="right">2.346667</td>
+<td align="right">0.421053</td>
+<td align="right">0.782224</td>
+<td align="right">2.343698</td>
+<td align="right">2.349639</td>
+<td align="right">1.083516</td>
+</tr>
+<tr class="odd">
+<td align="left">Index keywords</td>
+<td align="right">1</td>
+<td align="right">5</td>
+<td align="right">1.438849</td>
+<td align="right">3.724879</td>
+<td align="right">3.724868</td>
+<td align="right">0.287770</td>
+<td align="right">0.744976</td>
+<td align="right">3.716323</td>
+<td align="right">3.733439</td>
+<td align="right">2.286030</td>
+</tr>
+<tr class="even">
+<td align="left">Index keywords</td>
+<td align="right">1</td>
+<td align="right">9</td>
+<td align="right">1.747573</td>
+<td align="right">6.559026</td>
+<td align="right">6.559006</td>
+<td align="right">0.194175</td>
+<td align="right">0.728781</td>
+<td align="right">6.530686</td>
+<td align="right">6.587532</td>
+<td align="right">4.811453</td>
+</tr>
+</tbody>
+</table>
+<p>The rounding bounds are deterministic sensitivity bounds under
+rounding of the published probabilities to three decimal places. They
+are not statistical confidence intervals.</p>
 </div>
 <div id="figure-1-first-rank-profiles-both-definitions" class="section level2">
 <h2>Figure 1: First-rank profiles, both definitions</h2>
