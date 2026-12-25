@@ -1,0 +1,16 @@
+"distribution","N","bootstrap_true_spread","bootstrap_projected_spread"
+"Broken power law",250,0.803,0
+"Broken power law",500,0.662,0
+"Broken power law",1000,0.4,0
+"Broken power law",2500,0.047,0
+"Broken power law",5000,0.001,0
+"Exponential",250,0,0
+"Exponential",500,0,0
+"Exponential",1000,0,0
+"Exponential",2500,0,0
+"Exponential",5000,0,0
+"Power law (control)",250,0,0
+"Power law (control)",500,0,0
+"Power law (control)",1000,0,0
+"Power law (control)",2500,0,0
+"Power law (control)",5000,0,0

@@ -1,0 +1,2 @@
+"mc_configurations","evaluation_configurations","mc_samples","block_evaluations","bootstrap_samples_per_mc","projection_event_mismatches","max_projected_bootstrap_coverage_spread","max_bias_decomposition_error","control_true_projected_bootstrap_mismatches","near_boundary_theta_estimates"
+15,90,15000,90000,999,0,0,1.77635683940025e-15,0,0
