@@ -1,4 +1,4 @@
-# Cumulative Relative Importance Factor (CRIF)
+# Cumulative Relative Importance Factor (CRIF)[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25633870.svg)](https://doi.org/10.5281/zenodo.25633870)
 
 Reproducibility materials for the **revised manuscript (V2)**, *Cumulative Relative Importance Factor: Mathematical Foundations, Multiscale Dominance, and Statistical Inference for Ranked Distributions*, by Humberto Llinas.
 
@@ -131,6 +131,21 @@ If you use these materials, please cite
 the associated CRIF manuscript and the
 corresponding archived repository release.
 
+### Archived release and persistent identifier
+
+The reproducibility materials corresponding to
+the revised manuscript (V2) are permanently
+archived in Zenodo.
+
+- **Version:** v2.0.0
+- **Release date:** December 25, 2026
+- **Version-specific DOI:** https://doi.org/10.5281/zenodo.25633870
+- **Concept DOI (all versions):** https://doi.org/10.5281/zenodo.25633869
+- **GitHub release:** https://github.com/hllinas/CRIF-Index/releases/tag/v2.0.0
+
+For exact computational reproducibility,
+please use the version-specific DOI.
+
 
 ## Release readiness checklist
 
@@ -139,7 +154,7 @@ corresponding archived repository release.
 - [x] Verify manuscript and supplementary numerical results.
 - [x] Verify manuscript and supplementary figures.
 - [x] Document software licensing and empirical data provenance.
-- [ ] Make the repository publicly accessible.
-- [ ] Create a stable version tag and GitHub release.
-- [ ] Archive the release in Zenodo and obtain a DOI.
-- [ ] Update the manuscript and repository citation information.
+- [x] Make the repository publicly accessible.
+- [x] Create a stable version tag and GitHub release.
+- [x] Archive the release in Zenodo and obtain a DOI.
+- [ ] Incorporate the archived release DOI into the revised manuscript.
