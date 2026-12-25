@@ -71,22 +71,21 @@ After each render, the script checks that key numerical files were regenerated a
 | Common equal-length blocks | `CRIF_babynames_equal_blocks.csv` | 8 |
 | Final 100-rank blocks | `CRIF_babynames_tail_blocks.csv` | 2 |
 
-**Reproducibility status:** All seven V2 analyses
-were successfully executed from a clean R session
-on December 23, 2026. The corresponding HTML reports,
-publication figures, and numerical outputs were
-generated successfully. Key output files and expected
-data-row counts were verified automatically.
+### Reproducibility verification
 
-The reproducibility workflow was executed using
-R version 4.6.1 under Windows 11 x64.
+On December 25, 2026, all seven analyses were successfully
+executed from a fresh download of the GitHub repository
+using R version 4.6.1 under Windows 11 x64.
+
+The numerical results reported in the nine main manuscript
+tables and four supplementary tables were verified against
+the regenerated outputs at the reported precision.
+
+The 18 main manuscript figures and five supplementary
+figures were also verified against the regenerated graphics.
+
 Detailed package versions are recorded in
 `outputs/sessionInfo.txt`.
-
-Final manuscript-to-output verification remains
-an additional validation step before public release.
-
-
 
 ## Empirical data provenance
 
@@ -133,10 +132,14 @@ the associated CRIF manuscript and the
 corresponding archived repository release.
 
 
-## Before public release
+## Release readiness checklist
 
-- Render all seven final notebooks from a clean R session and verify the results.
-- Confirm the final manuscript and supplementary figures against the generated outputs.
-- Confirm that the software license and data provenance are correctly documented.
-- Create a stable version tag corresponding to the revised manuscript.
-- Make the repository accessible to editors and reviewers before resubmission.
+- [x] Execute all seven final notebooks from a clean R session.
+- [x] Verify key output files and expected data-row counts.
+- [x] Verify manuscript and supplementary numerical results.
+- [x] Verify manuscript and supplementary figures.
+- [x] Document software licensing and empirical data provenance.
+- [ ] Make the repository publicly accessible.
+- [ ] Create a stable version tag and GitHub release.
+- [ ] Archive the release in Zenodo and obtain a DOI.
+- [ ] Update the manuscript and repository citation information.
