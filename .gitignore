@@ -1,0 +1,28 @@
+# R and RStudio session state
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# R Markdown caches (HTML reports and their support directories are retained)
+*_cache/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary LaTeX compilation artifacts in the supplementary folder
+/CRIF_Supplementary/**/*.aux
+/CRIF_Supplementary/**/*.log
+/CRIF_Supplementary/**/*.out
+/CRIF_Supplementary/**/*.fls
+/CRIF_Supplementary/**/*.fdb_latexmk
+/CRIF_Supplementary/**/*.synctex.gz
+/CRIF_Supplementary/**/*.toc
+
+# Redundant local archives; their extracted directories are retained
+/figures.zip
+/CRIF_Supplementary.zip
+
+# Do not exclude Rmd, CSV, RDS, PDF, PNG, HTML or supplementary source files.
