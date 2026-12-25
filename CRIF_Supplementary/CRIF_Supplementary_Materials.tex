@@ -210,11 +210,35 @@ For a block of 100 ranks, the conditional probability share of its reference cat
 
 \clearpage
 \section{Computational Reproducibility}
-The numerical experiments and empirical applications are organized as seven R Markdown analyses. The repository address specified in the revised manuscript is
+The numerical experiments and empirical applications
+are organized as seven reproducible R Markdown
+analyses. The complete computational workflow,
+processed empirical data, numerical outputs,
+figures, and reproduction instructions are publicly
+available in the CRIF-Index GitHub repository:
+
 \begin{center}
 \url{https://github.com/hllinas/CRIF-Index}.
 \end{center}
-The following manifest identifies the analyses by their notebook filenames.
+
+The computational materials corresponding to the
+revised manuscript (version v2.0.0) have been
+permanently archived in Zenodo and are accessible
+through the version-specific DOI:
+
+\begin{center}
+\url{https://doi.org/10.5281/zenodo.25633870}.
+\end{center}
+
+All seven analyses were successfully executed
+and verified on December 25, 2026, using
+R version 4.6.1 under Windows 11 x64.
+Detailed package versions and computational
+environment information are recorded in
+\texttt{outputs/sessionInfo.txt}.
+
+The following manifest identifies the analyses
+by their notebook filenames.
 \begin{enumerate}
 \item \path{01_powerlaw_asymptotics.Rmd}: exact first-rank profiles and asymptotic approximations.
 \item \path{02_multiscale_limit.Rmd}: proportional-rank convergence.
